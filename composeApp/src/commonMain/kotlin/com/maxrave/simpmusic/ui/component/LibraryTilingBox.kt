@@ -58,12 +58,6 @@ import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.most_played
 import simpmusic.composeapp.generated.resources.replay_mix
 import simpmusic.composeapp.generated.resources.replay_mix_subtitle
-import simpmusic.composeapp.generated.resources.smart_unplayed_description
-import simpmusic.composeapp.generated.resources.smart_unplayed
-import simpmusic.composeapp.generated.resources.smart_gems_description
-import simpmusic.composeapp.generated.resources.smart_gems
-import simpmusic.composeapp.generated.resources.smart_forgotten_description
-import simpmusic.composeapp.generated.resources.smart_forgotten
 
 /**
  * The collections at the top of the Your library tab: Favorite as the wide card, Replay Mix as a
@@ -164,19 +158,6 @@ fun LibraryTilingBox(
                 mostPlayedCard(Modifier.weight(1f))
                 downloadedCard(Modifier.weight(1f))
             }
-        }
-        // Musica Pr: listas inteligentes.
-        listOf(
-            Triple(Res.string.smart_forgotten, Res.string.smart_forgotten_description, LibraryDynamicPlaylistType.SmartKind.FORGOTTEN),
-            Triple(Res.string.smart_gems, Res.string.smart_gems_description, LibraryDynamicPlaylistType.SmartKind.HIDDEN_GEMS),
-            Triple(Res.string.smart_unplayed, Res.string.smart_unplayed_description, LibraryDynamicPlaylistType.SmartKind.UNPLAYED),
-        ).forEach { (title, description, kind) ->
-            WideCard(
-                title = title,
-                subtitle = stringResource(description),
-                preview = null,
-                container = container,
-            ) { open(LibraryDynamicPlaylistType.Smart(kind)) }
         }
     }
 }

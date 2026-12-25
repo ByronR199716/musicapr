@@ -340,9 +340,6 @@ import simpmusic.composeapp.generated.resources.sleep_timer_warning
 import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.sort_by
 import simpmusic.composeapp.generated.resources.start_radio
-import simpmusic.composeapp.generated.resources.smart_mix_save
-import simpmusic.composeapp.generated.resources.smart_mix
-import com.maxrave.simpmusic.ui.icon.Shuffle
 import simpmusic.composeapp.generated.resources.sync
 import simpmusic.composeapp.generated.resources.sync_first
 import simpmusic.composeapp.generated.resources.synced
@@ -1843,25 +1840,6 @@ fun NowPlayingBottomSheet(
                             onNavigateToOtherScreen()
                             navController.navigate(AlbumDestination(browseId = id))
                         }
-                    }
-                    val smartMixName = "Mix: ${uiState.songUIState.title}"
-                    ActionButton(
-                        icon = SimpIcons.Shuffle,
-                        text = Res.string.smart_mix,
-                    ) {
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.SmartMix(uiState.songUIState.videoId, smartMixName, save = false),
-                        )
-                        hideModalBottomSheet()
-                    }
-                    ActionButton(
-                        icon = SimpIcons.PlaylistAdd,
-                        text = Res.string.smart_mix_save,
-                    ) {
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.SmartMix(uiState.songUIState.videoId, smartMixName, save = true),
-                        )
-                        hideModalBottomSheet()
                     }
                     ActionButton(
                         icon = SimpIcons.Sensors,

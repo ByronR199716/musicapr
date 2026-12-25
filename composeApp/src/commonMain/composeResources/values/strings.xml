@@ -1402,21 +1402,4 @@
     <string name="help_report_bug_description">GitHub issues</string>
     <string name="help_reddit">Reddit</string>
     <string name="help_reddit_description">r/simpmusic_app</string>
-    <!-- Musica Pr: extras -->
-    <string name="extras_section">Extras</string>
-    <string name="private_session">Private session</string>
-    <string name="private_session_description">No history or searches are saved, and nothing is sent to YouTube or scrobblers</string>
-    <string name="resume_on_headphones">Resume on headphones</string>
-    <string name="resume_on_headphones_description">Resumes if headphones or Bluetooth come back within 10 minutes</string>
-    <string name="smart_mix">Smart mix</string>
-    <string name="smart_mix_save">Save smart mix</string>
-    <string name="smart_mix_building">Building your mix…</string>
-    <string name="smart_mix_empty">Could not build the mix</string>
-    <string name="smart_mix_saved">Mix saved to your playlists</string>
-    <string name="smart_forgotten">Not played in a while</string>
-    <string name="smart_forgotten_description">Liked songs you have not played in 30 days</string>
-    <string name="smart_gems">Hidden gems</string>
-    <string name="smart_gems_description">Liked songs played only once or twice</string>
-    <string name="smart_unplayed">Unplayed favorites</string>
-    <string name="smart_unplayed_description">Liked songs you have never played here</string>
 </resources>

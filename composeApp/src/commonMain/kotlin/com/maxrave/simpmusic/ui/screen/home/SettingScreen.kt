@@ -114,13 +114,6 @@ import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
-import simpmusic.composeapp.generated.resources.resume_on_headphones_description
-import simpmusic.composeapp.generated.resources.resume_on_headphones
-import simpmusic.composeapp.generated.resources.private_session_description
-import simpmusic.composeapp.generated.resources.private_session
-import simpmusic.composeapp.generated.resources.extras_section
-import com.maxrave.simpmusic.extras.RESUME_ON_HEADPHONES_KEY
-import com.maxrave.simpmusic.extras.PrivateSession
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.access.AccessStatusGroup
 import com.maxrave.simpmusic.expect.AppIconStyle
@@ -2096,33 +2089,7 @@ fun SettingScreen(
             // Deliberately not part of "storage" further down, which is Android-only: tracking and the
             // rows it leaves behind exist on Desktop just the same. The switch that produces the history
             // and the button that erases it belong together.
-            item(key = "musicapr_extras") {
-            val privateSession by PrivateSession.enabled.collectAsStateWithLifecycle()
-            val dataStore: DataStoreManager = koinInject()
-            val resumeOnHeadphones by remember { dataStore.getString(RESUME_ON_HEADPHONES_KEY) }
-                .collectAsStateWithLifecycle(initialValue = null)
-            val scope = rememberCoroutineScope()
-            SettingGroup(title = stringResource(Res.string.extras_section)) {
-                SettingItem(
-                    title = stringResource(Res.string.private_session),
-                    subtitle = stringResource(Res.string.private_session_description),
-                    switch = (privateSession to { value: Boolean -> scope.launch { PrivateSession.set(value) }.let {} }),
-                )
-                if (getPlatform() == Platform.Android) {
-                    SettingItem(
-                        title = stringResource(Res.string.resume_on_headphones),
-                        subtitle = stringResource(Res.string.resume_on_headphones_description),
-                        switch =
-                            (
-                                (resumeOnHeadphones == "true") to { value: Boolean ->
-                                    scope.launch { dataStore.putString(RESUME_ON_HEADPHONES_KEY, value.toString()) }.let {}
-                                }
-                            ),
-                    )
-                }
-            }
-        }
-        item(key = "listening_history") {
+            item(key = "listening_history") {
                 SettingGroup(title = stringResource(Res.string.listening_history)) {
                     SettingItem(
                         title = stringResource(Res.string.local_tracking_title),

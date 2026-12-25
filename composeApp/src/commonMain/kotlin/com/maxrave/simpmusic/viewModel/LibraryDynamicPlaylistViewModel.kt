@@ -110,31 +110,6 @@ class LibraryDynamicPlaylistViewModel(
     private val _listReplayMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listReplayMixSong: StateFlow<List<SongEntity>> get() = _listReplayMixSong
 
-    /** Musica Pr: la lista inteligente abierta. */
-    private val _listSmartSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
-    val listSmartSong: StateFlow<List<SongEntity>> get() = _listSmartSong
-    private var smartSongJob: Job? = null
-
-    fun getSmartSong(kind: LibraryDynamicPlaylistType.SmartKind) {
-        smartSongJob?.cancel()
-        smartSongJob =
-            viewModelScope.launch {
-                val limit = now().date.minus(SMART_FORGOTTEN_DAYS, DateTimeUnit.DAY).atTime(0, 0)
-                songRepository.getLikedSongs().collectLatest { liked ->
-                    _listSmartSong.value =
-                        when (kind) {
-                            // inLibrary es la última vez que sonó; totalPlayTime, cuántas veces.
-                            LibraryDynamicPlaylistType.SmartKind.FORGOTTEN ->
-                                liked.filter { it.totalPlayTime > 0 && it.inLibrary < limit }.sortedBy { it.inLibrary }
-                            LibraryDynamicPlaylistType.SmartKind.HIDDEN_GEMS ->
-                                liked.filter { it.totalPlayTime in 1L..2L }.sortedBy { it.inLibrary }
-                            LibraryDynamicPlaylistType.SmartKind.UNPLAYED ->
-                                liked.filter { it.totalPlayTime == 0L }.sortedByDescending { it.favoriteAt ?: REMOVED_SONG_DATE_TIME }
-                        }.take(SMART_LIMIT)
-                }
-            }
-    }
-
     /** What the card at the top of Downloaded shows: downloads running, paused, failed. */
     data class DownloadStatus(
         val active: Int = 0,
@@ -372,8 +347,6 @@ class LibraryDynamicPlaylistViewModel(
                 LibraryDynamicPlaylistType.ReplayMix -> listReplayMixSong.value to listReplayMixSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Followed -> return
                 LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value to listMostPlayedSong.value.find { it.videoId == videoId }
-                is LibraryDynamicPlaylistType.Smart ->
-                    listSmartSong.value to listSmartSong.value.find { it.videoId == videoId }
                 is LibraryDynamicPlaylistType.MonthlyRecap ->
                     listMonthlyRecapSong.value to listMonthlyRecapSong.value.find { it.videoId == videoId }
                 is LibraryDynamicPlaylistType.ArtistLiked ->
@@ -407,7 +380,6 @@ class LibraryDynamicPlaylistViewModel(
             LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value
             is LibraryDynamicPlaylistType.MonthlyRecap -> listMonthlyRecapSong.value
             is LibraryDynamicPlaylistType.ArtistLiked -> listArtistLikedSong.value
-            is LibraryDynamicPlaylistType.Smart -> listSmartSong.value
             else -> emptyList()
         }
 
@@ -456,8 +428,6 @@ class LibraryDynamicPlaylistViewModel(
     companion object {
         /** Songs a monthly recap holds. The ranking underneath already stops at 100. */
         private const val MONTHLY_RECAP_LIMIT = 50
-        private const val SMART_LIMIT = 100
-        private const val SMART_FORGOTTEN_DAYS = 30
     }
 }
 

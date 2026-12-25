@@ -44,8 +44,6 @@ import org.koin.core.component.inject
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
-import com.maxrave.simpmusic.extras.HeadphonesResume
-import com.maxrave.simpmusic.extras.PrivateSession
 import org.simpmusic.crashlytics.configCrashlytics
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
@@ -82,12 +80,9 @@ class SimpMusicApplication :
                 ),
             )
             loadKoinModules(viewModelModule)
-            // Musica Pr: sesión privada (envuelve ajustes y repositorios antes de que nadie los use).
-            PrivateSession.install(koin)
         }
         // Detiene la música si el acceso vence, aunque la app esté cerrada (la notificación sigue viva).
         AccessPlaybackGuard.start(get<MediaPlayerHandler>(), dataStoreManager)
-        HeadphonesResume.start(this, get<MediaPlayerHandler>(), dataStoreManager)
         // provide custom configuration
         val workConfig =
             Configuration

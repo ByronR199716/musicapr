@@ -33,13 +33,6 @@ import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import simpmusic.composeapp.generated.resources.smart_mix_saved
-import simpmusic.composeapp.generated.resources.smart_mix_empty
-import simpmusic.composeapp.generated.resources.smart_mix_building
-import kotlinx.coroutines.flow.first
-import com.maxrave.simpmusic.extras.buildSmartMix
-import com.maxrave.domain.utils.toSongEntity
-import com.maxrave.domain.repository.AnalyticsRepository
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_to_playlist
@@ -59,7 +52,6 @@ class NowPlayingBottomSheetViewModel(
     private val songRepository: SongRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
-    private val analyticsRepository: AnalyticsRepository by inject()
     private val _uiState: MutableStateFlow<NowPlayingBottomSheetUIState> =
         MutableStateFlow(
             NowPlayingBottomSheetUIState(
@@ -106,53 +98,6 @@ class NowPlayingBottomSheetViewModel(
             sleepTimerJob.join()
             listLocalPlaylistJob.join()
             listYouTubePlaylistJob.join()
-        }
-    }
-
-    private fun playOrSaveSmartMix(ev: NowPlayingBottomSheetUIEvent.SmartMix) {
-        viewModelScope.launch {
-            makeToast(getString(Res.string.smart_mix_building))
-            val mix = buildSmartMix(ev.videoId, songRepository, analyticsRepository)
-            if (mix.isEmpty()) {
-                makeToast(getString(Res.string.smart_mix_empty))
-                return@launch
-            }
-            if (!ev.save) {
-                setQueueData(
-                    QueueData.Data(
-                        listTracks = mix,
-                        firstPlayedTrack = mix.first(),
-                        playlistId = null,
-                        playlistName = ev.name,
-                        playlistType = PlaylistType.RADIO,
-                        continuation = null,
-                    ),
-                )
-                loadMediaItem(mix.first(), Config.PLAYLIST_CLICK, 0)
-                return@launch
-            }
-            localPlaylistRepository
-                .insertLocalPlaylist(LocalPlaylistEntity(title = ev.name), getString(Res.string.smart_mix_saved))
-                .lastOrNull()
-            val playlist =
-                localPlaylistRepository
-                    .getAllLocalPlaylists()
-                    .first()
-                    .filter { it.title == ev.name }
-                    .maxByOrNull { it.id } ?: return@launch
-            mix.forEach { track ->
-                val song = track.toSongEntity()
-                songRepository.insertSong(song).first()
-                localPlaylistRepository
-                    .addTrackToLocalPlaylist(
-                        id = playlist.id,
-                        song = song,
-                        successMessage = getString(Res.string.added_to_playlist),
-                        updatedYtMessage = getString(Res.string.added_to_playlist),
-                        errorMessage = getString(Res.string.error),
-                    ).lastOrNull()
-            }
-            makeToast(getString(Res.string.smart_mix_saved))
         }
     }
 
@@ -364,10 +309,6 @@ class NowPlayingBottomSheetViewModel(
                     )
                 }
 
-                is NowPlayingBottomSheetUIEvent.SmartMix -> {
-                    playOrSaveSmartMix(ev)
-                }
-
                 is NowPlayingBottomSheetUIEvent.StartRadio -> {
                     songRepository
                         .getRadioFromEndpoint(
@@ -469,13 +410,6 @@ sealed class NowPlayingBottomSheetUIEvent {
     data class StartRadio(
         val videoId: String,
         val name: String,
-    ) : NowPlayingBottomSheetUIEvent()
-
-    /** Musica Pr: reproduce (o guarda como lista) un mix a partir de la canción. */
-    data class SmartMix(
-        val videoId: String,
-        val name: String,
-        val save: Boolean,
     ) : NowPlayingBottomSheetUIEvent()
 
     data object Share : NowPlayingBottomSheetUIEvent()

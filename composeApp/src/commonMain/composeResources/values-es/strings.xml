@@ -1200,21 +1200,4 @@
     <string name="app_icon_minimalism_dark">Minimalismo oscuro</string>
     <string name="app_icon_pixel">Píxel</string>
     <string name="app_icon_close_warning">Cambiar el icono de la app cerrará la app. Vuelve a abrirla desde el nuevo icono. ¿Seguro?</string>
-    <!-- Musica Pr: extras -->
-    <string name="extras_section">Extras</string>
-    <string name="private_session">Sesión privada</string>
-    <string name="private_session_description">No guarda historial ni búsquedas, ni envía nada a YouTube ni a scrobblers, hasta que la apagues</string>
-    <string name="resume_on_headphones">Reanudar al conectar audífonos</string>
-    <string name="resume_on_headphones_description">Sigue la música si los audífonos o el Bluetooth vuelven en menos de 10 minutos</string>
-    <string name="smart_mix">Mix inteligente</string>
-    <string name="smart_mix_save">Guardar mix inteligente</string>
-    <string name="smart_mix_building">Armando tu mix…</string>
-    <string name="smart_mix_empty">No se pudo armar el mix</string>
-    <string name="smart_mix_saved">Mix guardado en tus listas</string>
-    <string name="smart_forgotten">Hace tiempo que no las escuchas</string>
-    <string name="smart_forgotten_description">Tus Me gusta que no suenan hace 30 días</string>
-    <string name="smart_gems">Joyas ocultas</string>
-    <string name="smart_gems_description">Me gusta que escuchaste solo una o dos veces</string>
-    <string name="smart_unplayed">Favoritas sin estrenar</string>
-    <string name="smart_unplayed_description">Me gusta que aún no has escuchado aquí</string>
 </resources>

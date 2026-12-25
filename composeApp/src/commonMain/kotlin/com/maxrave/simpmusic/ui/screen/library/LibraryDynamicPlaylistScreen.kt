@@ -111,9 +111,6 @@ import simpmusic.composeapp.generated.resources.remove_download
 import simpmusic.composeapp.generated.resources.replay_mix
 import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 import simpmusic.composeapp.generated.resources.search
-import simpmusic.composeapp.generated.resources.smart_unplayed
-import simpmusic.composeapp.generated.resources.smart_gems
-import simpmusic.composeapp.generated.resources.smart_forgotten
 import simpmusic.composeapp.generated.resources.seconds
 import simpmusic.composeapp.generated.resources.wrapped
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
@@ -164,8 +161,6 @@ fun LibraryDynamicPlaylistScreen(
     val artistLiked by viewModel.listArtistLikedSong.collectAsStateWithLifecycle()
     val artistLikedName by viewModel.artistLikedName.collectAsStateWithLifecycle()
     var tempArtistLiked by remember { mutableStateOf(emptyList<SongEntity>()) }
-    val smart by viewModel.listSmartSong.collectAsStateWithLifecycle()
-    var tempSmart by remember { mutableStateOf(emptyList<SongEntity>()) }
     val analyticsUIState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     var tempTopTracks by remember { mutableStateOf(analyticsUIState.topTracks.data ?: emptyList()) }
     var tempTopArtists by remember { mutableStateOf(analyticsUIState.topArtists.data ?: emptyList()) }
@@ -184,9 +179,6 @@ fun LibraryDynamicPlaylistScreen(
         }
         if (parsed is LibraryDynamicPlaylistType.ArtistLiked) {
             viewModel.getArtistLikedSong(parsed)
-        }
-        if (parsed is LibraryDynamicPlaylistType.Smart) {
-            viewModel.getSmartSong(parsed.kind)
         }
         // Read afresh on every visit: the player cache is not a table anything can observe.
         if (parsed == LibraryDynamicPlaylistType.Cached) {
@@ -208,8 +200,7 @@ fun LibraryDynamicPlaylistScreen(
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the
     // filtered list too, not only the full one.
-    LaunchedEffect(query, downloaded, smart) {
-        tempSmart = smart.filter { it.matches(query) }
+    LaunchedEffect(query, downloaded) {
         tempFavorite = favorite.filter { it.matches(query) }
         tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
         tempMostPlayed = mostPlayed.filter { it.matches(query) }
@@ -465,10 +456,6 @@ fun LibraryDynamicPlaylistScreen(
                         }
                     }
 
-                    is LibraryDynamicPlaylistType.Smart -> {
-                        if (query.isNotEmpty() && showSearchBar) tempSmart else smart
-                    }
-
                     is LibraryDynamicPlaylistType.ArtistLiked -> {
                         if (query.isNotEmpty() && showSearchBar) {
                             tempArtistLiked
@@ -633,8 +620,6 @@ fun LibraryDynamicPlaylistScreen(
                         pluralStringResource(Res.plurals.liked_songs_count, artistLiked.size, artistLiked.size),
                         artistLikedName,
                     ).joinToString(" · ")
-                is LibraryDynamicPlaylistType.Smart ->
-                    stringResource(Res.string.album_length, smart.size.toString(), "")
                 is LibraryDynamicPlaylistType.TopTracks,
                 is LibraryDynamicPlaylistType.TopArtists,
                 is LibraryDynamicPlaylistType.TopAlbums -> topListSubtitle(type)
@@ -800,10 +785,6 @@ fun LibraryDynamicPlaylistScreen(
                                     (if (query.isNotEmpty() && showSearchBar) tempArtistLiked else artistLiked)
                                         .map { it.videoId }
 
-                                is LibraryDynamicPlaylistType.Smart ->
-                                    (if (query.isNotEmpty() && showSearchBar) tempSmart else smart)
-                                        .map { it.videoId }
-
                                 else -> emptyList()
                             }
                         selectionState.toggleSelectAll(visible)
@@ -925,13 +906,6 @@ sealed class LibraryDynamicPlaylistType {
         val channelId: String,
     ) : LibraryDynamicPlaylistType()
 
-    /** Musica Pr: listas inteligentes armadas con tus Me gusta. */
-    data class Smart(
-        val kind: SmartKind,
-    ) : LibraryDynamicPlaylistType()
-
-    enum class SmartKind { FORGOTTEN, HIDDEN_GEMS, UNPLAYED }
-
     /**
      * The fixed name, for the callers that resolve a resource without composition.
      *
@@ -955,12 +929,6 @@ sealed class LibraryDynamicPlaylistType {
             is TopTracks -> Res.string.your_top_tracks
             is MonthlyRecap -> Res.string.wrapped
             is ArtistLiked -> Res.string.liked_songs
-            is Smart ->
-                when (kind) {
-                    SmartKind.FORGOTTEN -> Res.string.smart_forgotten
-                    SmartKind.HIDDEN_GEMS -> Res.string.smart_gems
-                    SmartKind.UNPLAYED -> Res.string.smart_unplayed
-                }
         }
 
     /**
@@ -1035,7 +1003,6 @@ sealed class LibraryDynamicPlaylistType {
             // readable in a log or a deep link without parsing it back.
             is MonthlyRecap -> "${RECAP_PREFIX}${year}_${month.toString().padStart(2, '0')}"
             is ArtistLiked -> ARTIST_LIKED_PREFIX + channelId
-            is Smart -> SMART_PREFIX + kind.name
         }
 
     companion object {
@@ -1044,7 +1011,6 @@ sealed class LibraryDynamicPlaylistType {
         private const val TOP_TRACKS = "top_tracks"
         private const val TOP_ARTISTS = "top_artists"
         private const val TOP_ALBUMS = "top_albums"
-        private const val SMART_PREFIX = "smart_"
 
         fun toType(input: String): LibraryDynamicPlaylistType =
             when (input) {
@@ -1061,7 +1027,6 @@ sealed class LibraryDynamicPlaylistType {
                     parseTopList(input)
                         ?: parseMonthlyRecap(input)
                         ?: parseArtistLiked(input)
-                        ?: SmartKind.entries.firstOrNull { SMART_PREFIX + it.name == input }?.let(::Smart)
                         ?: throw IllegalArgumentException("Unknown type: $input")
             }
 
