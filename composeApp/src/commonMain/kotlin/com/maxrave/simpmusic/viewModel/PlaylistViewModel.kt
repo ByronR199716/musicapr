@@ -12,6 +12,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.playlist.Author
 import com.maxrave.domain.data.model.browse.playlist.PlaylistBrowse
 import com.maxrave.domain.data.model.browse.playlist.PlaylistState
+import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
@@ -32,12 +33,14 @@ import com.maxrave.simpmusic.viewModel.PlaylistUIState.Loading
 import com.maxrave.simpmusic.viewModel.PlaylistUIState.Success
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
@@ -58,6 +61,7 @@ import simpmusic.composeapp.generated.resources.shuffle_not_available
 import simpmusic.composeapp.generated.resources.synced
 import simpmusic.composeapp.generated.resources.syncing
 import simpmusic.composeapp.generated.resources.view_count
+import com.maxrave.ktorext.network.AppNetwork
 
 class PlaylistViewModel(
     private val songRepository: SongRepository,
@@ -108,10 +112,15 @@ class PlaylistViewModel(
                                         launch {
                                             val listSongs = songRepository.getSongsByListVideoId(tracks.toListVideoId()).firstOrNull() ?: emptyList()
                                             if (state == STATE_DOWNLOADED && listSongs.isNotEmpty()) {
-                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED }.let { notDownloaded ->
+                                                // A song waiting for Resume or Retry is the user's to restart, not this screen's.
+                                                val waiting = songRepository.getPendingDownloads().first().mapTo(HashSet()) { it.videoId }
+                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED && it.videoId !in waiting }.let { notDownloaded ->
                                                     if (notDownloaded.isNotEmpty()) {
-                                                        downloadTracks(notDownloaded.map { it.videoId })
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADING)
+                                                        // Downloaded music only holds every automatic download: the missing songs wait.
+                                                        if (!AppNetwork.current.offlineOnly) {
+                                                            downloadTracks(notDownloaded.map { it.videoId })
+                                                            updatePlaylistDownloadState(id, STATE_DOWNLOADING)
+                                                        }
                                                     } else {
                                                         updatePlaylistDownloadState(id, STATE_DOWNLOADED)
                                                     }
@@ -216,7 +225,15 @@ class PlaylistViewModel(
                                 _tracks.value = data.first.tracks
                                 _continuation.value = data.second
                                 if (data.second.isNullOrEmpty()) _tracksListState.value = ListState.PAGINATION_EXHAUST
-                                playlistRepository.insertRadioPlaylist(data.first.toPlaylistEntity())
+                                // insertRadioPlaylist replaces the whole row, so a saved radio keeps its
+                                // heart only if the fresh row carries it over. The row it leaves is what the
+                                // heart reads and what Favorite Playlists lists: title, artwork and id.
+                                val fresh = data.first.toPlaylistEntity()
+                                val saved = playlistRepository.getPlaylist(fresh.id).firstOrNull()
+                                playlistRepository.insertRadioPlaylist(
+                                    saved?.let { fresh.copy(liked = it.liked, favoriteAt = it.favoriteAt) } ?: fresh,
+                                )
+                                _playlistEntity.value = playlistRepository.getPlaylist(fresh.id).firstOrNull()
                             }
 
                             else -> {
@@ -427,8 +444,32 @@ class PlaylistViewModel(
                     liked = tempLiked == 1,
                 )
             }
-            getFullTracks { }
+            // A radio is saved by its id and rebuilt on every open; reading it to the end to store its
+            // tracks would page through a queue that may never end.
+            if (uiState.value.data?.isRadio != true) getFullTracks { }
         }
+    }
+
+    /** A radio goes by its own name, as YouTube's mixes do; a playlist is `Playlist "<title>"`. */
+    private fun queueName(data: PlaylistState): String =
+        if (data.isRadio) data.title else "${getString(Res.string.playlist)} \"${data.title}\""
+
+    /** Plays the songs already loaded in a random order, for when YouTube cannot be asked; false when there are none. */
+    private fun playLoadedTracksShuffled(data: PlaylistState): Boolean {
+        val shuffled = tracks.value.shuffled()
+        val first = shuffled.firstOrNull() ?: return false
+        setQueueData(
+            QueueData.Data(
+                listTracks = shuffled.toCollection(arrayListOf<Track>()),
+                firstPlayedTrack = first,
+                playlistId = data.id,
+                playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                playlistType = PlaylistType.PLAYLIST,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
+        return true
     }
 
     fun onUIEvent(event: PlaylistUIEvent) {
@@ -444,11 +485,7 @@ class PlaylistViewModel(
                         listTracks = loadedList.toCollection(arrayListOf<Track>()),
                         firstPlayedTrack = clickedSong,
                         playlistId = data.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${data.title}\"",
+                        playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -474,11 +511,7 @@ class PlaylistViewModel(
                         listTracks = loadedList.toCollection(arrayListOf<Track>()),
                         firstPlayedTrack = clickedSong,
                         playlistId = data.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${data.title}\"",
+                        playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -491,42 +524,35 @@ class PlaylistViewModel(
             }
 
             PlaylistUIEvent.Shuffle -> {
-                val shuffleEndpoint = data.shuffleEndpoint
-                if (shuffleEndpoint == null) {
-                    makeToast(
-                        getString(Res.string.shuffle_not_available),
-                    )
-                    return
-                } else {
-                    viewModelScope.launch {
-                        songRepository.getRadioFromEndpoint(shuffleEndpoint).collectLatest { res ->
-                            val result = res.data
-                            when (res) {
-                                is Resource.Success if (result != null) -> {
-                                    Logger.d(tag, "Shuffle data: ${result.first.size}")
-                                    setQueueData(
-                                        QueueData.Data(
-                                            listTracks = result.first.toCollection(arrayListOf<Track>()),
-                                            firstPlayedTrack = result.first.firstOrNull() ?: return@collectLatest,
-                                            playlistId = shuffleEndpoint.playlistId,
-                                            playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
-                                            playlistType = PlaylistType.RADIO,
-                                            continuation = result.second,
-                                        ),
-                                    )
-                                    loadMediaItem(
-                                        result.first.firstOrNull() ?: return@collectLatest,
-                                        Config.RADIO_CLICK,
-                                        0,
-                                    )
-                                }
-
-                                else -> {
-                                    makeToast(
-                                        res.message ?: getString(Res.string.error),
-                                    )
-                                }
-                            }
+                // A playlist opened offline (#2083), or a header whose Shuffle the parser cannot read, has no
+                // endpoint. YouTube's own Shuffle is the playlist plus a fixed params value, so it is built here.
+                val playlistId = data.id.removePrefix("VL")
+                val shuffleEndpoint =
+                    data.shuffleEndpoint
+                        ?: YouTubeWatchEndpoint(
+                            playlistId = playlistId,
+                            params = if (playlistId.startsWith("RD")) RADIO_SHUFFLE_PARAMS else SHUFFLE_PARAMS,
+                        )
+                viewModelScope.launch {
+                    songRepository.getRadioFromEndpoint(shuffleEndpoint).collectLatest { res ->
+                        val shuffledTracks = res.data?.first.orEmpty()
+                        val first = shuffledTracks.firstOrNull()
+                        if (res is Resource.Success && first != null) {
+                            Logger.d(tag, "Shuffle data: ${shuffledTracks.size}")
+                            setQueueData(
+                                QueueData.Data(
+                                    listTracks = shuffledTracks.toCollection(arrayListOf<Track>()),
+                                    firstPlayedTrack = first,
+                                    playlistId = shuffleEndpoint.playlistId,
+                                    playlistName = "\"${data.title}\" ${getString(Res.string.shuffle)}",
+                                    playlistType = PlaylistType.RADIO,
+                                    continuation = res.data?.second,
+                                ),
+                            )
+                            loadMediaItem(first, Config.RADIO_CLICK, 0)
+                        } else if (!playLoadedTracksShuffled(data)) {
+                            // No connection (a downloaded playlist offline) falls back to the songs already here.
+                            makeToast(res.message ?: getString(Res.string.shuffle_not_available))
                         }
                     }
                 }
@@ -726,3 +752,9 @@ enum class ListState {
     ERROR,
     PAGINATION_EXHAUST,
 }
+
+// The params YouTube puts on a Shuffle button: playlists and albums (PL…, OLAK…) carry SHUFFLE_PARAMS, which
+// ytmusicapi also sends for `get_watch_playlist(shuffle=True)`; RD… ids (RDCLAK… playlists, an artist's RDAO…
+// shuffle) carry RADIO_SHUFFLE_PARAMS.
+private const val SHUFFLE_PARAMS = "wAEB8gECKAE%3D"
+private const val RADIO_SHUFFLE_PARAMS = "wAEB8gECGAE%3D"

@@ -17,7 +17,9 @@ android {
     val abis = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
     namespace = "com.maxrave.simpmusic"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "ec.musicapr.app"
@@ -179,6 +181,8 @@ dependencies {
 
     implementation(projects.composeApp)
     implementation(projects.data)
+    // The blog feed check goes through the app's network settings (getEngine).
+    implementation(projects.ktorExt)
 
     if (isFullBuild) {
         implementation(projects.crashlytics)

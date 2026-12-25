@@ -10,10 +10,6 @@ import com.maxrave.domain.data.model.searchResult.songs.Album
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.domain.manager.DataStoreManager.Values.BETTER_LYRICS
-import com.maxrave.domain.manager.DataStoreManager.Values.LRCLIB
-import com.maxrave.domain.manager.DataStoreManager.Values.SIMPMUSIC
-import com.maxrave.domain.manager.DataStoreManager.Values.YOUTUBE
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
@@ -23,7 +19,6 @@ import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.collectLatestResource
-import com.maxrave.domain.utils.collectResource
 import com.maxrave.domain.utils.isLive
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.LogLevel
@@ -38,18 +33,22 @@ import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import simpmusic.composeapp.generated.resources.smart_mix_saved
+import simpmusic.composeapp.generated.resources.smart_mix_empty
+import simpmusic.composeapp.generated.resources.smart_mix_building
+import kotlinx.coroutines.flow.first
+import com.maxrave.simpmusic.extras.buildSmartMix
+import com.maxrave.domain.utils.toSongEntity
+import com.maxrave.domain.repository.AnalyticsRepository
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_to_playlist
 import simpmusic.composeapp.generated.resources.added_to_queue
 import simpmusic.composeapp.generated.resources.added_to_youtube_playlist
-import simpmusic.composeapp.generated.resources.delete_song_from_playlist
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.error
-import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.removed_download
-import simpmusic.composeapp.generated.resources.removed_from_YouTube_playlist
 import simpmusic.composeapp.generated.resources.share_url
 import simpmusic.composeapp.generated.resources.sleep_timer_off_done
 
@@ -60,12 +59,12 @@ class NowPlayingBottomSheetViewModel(
     private val songRepository: SongRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
+    private val analyticsRepository: AnalyticsRepository by inject()
     private val _uiState: MutableStateFlow<NowPlayingBottomSheetUIState> =
         MutableStateFlow(
             NowPlayingBottomSheetUIState(
                 listLocalPlaylist = emptyList(),
                 listYouTubePlaylist = emptyList(),
-                mainLyricsProvider = SIMPMUSIC,
                 sleepTimer =
                     SleepTimerState(
                         false,
@@ -104,36 +103,56 @@ class NowPlayingBottomSheetViewModel(
                         }
                     }
                 }
-            val mainLyricsProviderJob =
-                launch {
-                    dataStoreManager.lyricsProvider.collectLatest { lyricsProvider ->
-                        when (lyricsProvider) {
-                            SIMPMUSIC -> {
-                                _uiState.update { it.copy(mainLyricsProvider = SIMPMUSIC) }
-                            }
-
-                            YOUTUBE -> {
-                                _uiState.update { it.copy(mainLyricsProvider = YOUTUBE) }
-                            }
-
-                            LRCLIB -> {
-                                _uiState.update { it.copy(mainLyricsProvider = LRCLIB) }
-                            }
-
-                            BETTER_LYRICS -> {
-                                _uiState.update { it.copy(mainLyricsProvider = BETTER_LYRICS) }
-                            }
-
-                            else -> {
-                                log("Unknown lyrics provider", LogLevel.ERROR)
-                            }
-                        }
-                    }
-                }
             sleepTimerJob.join()
             listLocalPlaylistJob.join()
             listYouTubePlaylistJob.join()
-            mainLyricsProviderJob.join()
+        }
+    }
+
+    private fun playOrSaveSmartMix(ev: NowPlayingBottomSheetUIEvent.SmartMix) {
+        viewModelScope.launch {
+            makeToast(getString(Res.string.smart_mix_building))
+            val mix = buildSmartMix(ev.videoId, songRepository, analyticsRepository)
+            if (mix.isEmpty()) {
+                makeToast(getString(Res.string.smart_mix_empty))
+                return@launch
+            }
+            if (!ev.save) {
+                setQueueData(
+                    QueueData.Data(
+                        listTracks = mix,
+                        firstPlayedTrack = mix.first(),
+                        playlistId = null,
+                        playlistName = ev.name,
+                        playlistType = PlaylistType.RADIO,
+                        continuation = null,
+                    ),
+                )
+                loadMediaItem(mix.first(), Config.PLAYLIST_CLICK, 0)
+                return@launch
+            }
+            localPlaylistRepository
+                .insertLocalPlaylist(LocalPlaylistEntity(title = ev.name), getString(Res.string.smart_mix_saved))
+                .lastOrNull()
+            val playlist =
+                localPlaylistRepository
+                    .getAllLocalPlaylists()
+                    .first()
+                    .filter { it.title == ev.name }
+                    .maxByOrNull { it.id } ?: return@launch
+            mix.forEach { track ->
+                val song = track.toSongEntity()
+                songRepository.insertSong(song).first()
+                localPlaylistRepository
+                    .addTrackToLocalPlaylist(
+                        id = playlist.id,
+                        song = song,
+                        successMessage = getString(Res.string.added_to_playlist),
+                        updatedYtMessage = getString(Res.string.added_to_playlist),
+                        errorMessage = getString(Res.string.error),
+                    ).lastOrNull()
+            }
+            makeToast(getString(Res.string.smart_mix_saved))
         }
     }
 
@@ -226,28 +245,6 @@ class NowPlayingBottomSheetViewModel(
         if (songUIState.videoId.isEmpty()) return
         viewModelScope.launch {
             when (ev) {
-                is NowPlayingBottomSheetUIEvent.DeleteFromPlaylist -> {
-                    localPlaylistRepository
-                        .removeTrackFromLocalPlaylist(
-                            id = ev.playlistId,
-                            song =
-                                songRepository.getSongById(ev.videoId).lastOrNull() ?: run {
-                                    makeToast(getString(Res.string.error_occurred))
-                                    return@launch
-                                },
-                            successMessage = getString(Res.string.delete_song_from_playlist),
-                            updatedYtMessage = getString(Res.string.removed_from_YouTube_playlist),
-                            errorMessage = getString(Res.string.error_occurred),
-                        ).collectResource(
-                            onSuccess = {
-                                makeToast(it ?: getString(Res.string.delete_song_from_playlist))
-                            },
-                            onError = {
-                                makeToast(it)
-                            },
-                        )
-                }
-
                 is NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist -> {
                     localPlaylistRepository
                         .addYouTubePlaylistItem(
@@ -342,20 +339,15 @@ class NowPlayingBottomSheetViewModel(
                     makeToast(getString(Res.string.added_to_queue))
                 }
 
-                is NowPlayingBottomSheetUIEvent.ChangeLyricsProvider -> {
-                    if (listOf(SIMPMUSIC, YOUTUBE, LRCLIB, BETTER_LYRICS).contains(ev.lyricsProvider)) {
-                        dataStoreManager.setLyricsProvider(ev.lyricsProvider)
-                    } else {
-                        return@launch
-                    }
-                }
-
                 is NowPlayingBottomSheetUIEvent.SetSleepTimer -> {
-                    if (ev.cancel) {
-                        mediaPlayerHandler.sleepStop()
-                        makeToast(getString(Res.string.sleep_timer_off_done))
-                    } else if (ev.minutes > 0) {
-                        mediaPlayerHandler.sleepStart(ev.minutes)
+                    when (val choice = ev.choice) {
+                        null -> {
+                            mediaPlayerHandler.sleepStop()
+                            makeToast(getString(Res.string.sleep_timer_off_done))
+                        }
+                        is SleepTimerChoice.Minutes -> mediaPlayerHandler.sleepStart(choice.minutes)
+                        is SleepTimerChoice.Songs -> mediaPlayerHandler.sleepAfterSongs(choice.count)
+                        SleepTimerChoice.EndOfQueue -> mediaPlayerHandler.sleepAtQueueEnd()
                     }
                 }
 
@@ -370,6 +362,10 @@ class NowPlayingBottomSheetViewModel(
                         title = getString(Res.string.share_url),
                         url,
                     )
+                }
+
+                is NowPlayingBottomSheetUIEvent.SmartMix -> {
+                    playOrSaveSmartMix(ev)
                 }
 
                 is NowPlayingBottomSheetUIEvent.StartRadio -> {
@@ -415,7 +411,6 @@ data class NowPlayingBottomSheetUIState(
     val songUIState: SongUIState = SongUIState(),
     val listLocalPlaylist: List<LocalPlaylistEntity>,
     val listYouTubePlaylist: List<PlaylistsResult>,
-    val mainLyricsProvider: String,
     val sleepTimer: SleepTimerState,
 ) {
     data class SongUIState(
@@ -431,12 +426,20 @@ data class NowPlayingBottomSheetUIState(
     )
 }
 
-sealed class NowPlayingBottomSheetUIEvent {
-    data class DeleteFromPlaylist(
-        val videoId: String,
-        val playlistId: Long,
-    ) : NowPlayingBottomSheetUIEvent()
+/** What the sleep timer sheet was set to. "End of song" is one song, the one playing. */
+sealed interface SleepTimerChoice {
+    data class Minutes(
+        val minutes: Int,
+    ) : SleepTimerChoice
 
+    data class Songs(
+        val count: Int,
+    ) : SleepTimerChoice
+
+    data object EndOfQueue : SleepTimerChoice
+}
+
+sealed class NowPlayingBottomSheetUIEvent {
     data object ToggleLike : NowPlayingBottomSheetUIEvent()
 
     data object Download : NowPlayingBottomSheetUIEvent()
@@ -453,13 +456,9 @@ sealed class NowPlayingBottomSheetUIEvent {
 
     data object AddToQueue : NowPlayingBottomSheetUIEvent()
 
-    data class ChangeLyricsProvider(
-        val lyricsProvider: String,
-    ) : NowPlayingBottomSheetUIEvent()
-
+    /** A null [choice] switches the timer off. */
     data class SetSleepTimer(
-        val cancel: Boolean = false,
-        val minutes: Int = 0,
+        val choice: SleepTimerChoice?,
     ) : NowPlayingBottomSheetUIEvent()
 
     data class ChangePlaybackSpeedPitch(
@@ -470,6 +469,13 @@ sealed class NowPlayingBottomSheetUIEvent {
     data class StartRadio(
         val videoId: String,
         val name: String,
+    ) : NowPlayingBottomSheetUIEvent()
+
+    /** Musica Pr: reproduce (o guarda como lista) un mix a partir de la canción. */
+    data class SmartMix(
+        val videoId: String,
+        val name: String,
+        val save: Boolean,
     ) : NowPlayingBottomSheetUIEvent()
 
     data object Share : NowPlayingBottomSheetUIEvent()

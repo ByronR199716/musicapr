@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.ktorext.getEngine
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -107,6 +108,7 @@ import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.intent.GenericIntent
@@ -199,7 +201,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -307,6 +308,7 @@ fun HomeScreen(
     val moodMomentAndGenre by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
     val chartLoading by viewModel.loadingChart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val offlineOnly by viewModel.offlineOnly.collectAsStateWithLifecycle()
     val regionChart by viewModel.regionCodeChart.collectAsStateWithLifecycle()
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
@@ -356,7 +358,7 @@ fun HomeScreen(
     // leaving the tint as it was.
     val headerImage by viewModel.homeBackground.collectAsStateWithLifecycle()
     var headerImageFailed by remember(headerImage) { mutableStateOf(false) }
-    val networkLoader = rememberNetworkLoader(HttpClient(CIO))
+    val networkLoader = rememberNetworkLoader(HttpClient(getEngine()))
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = backgroundColor,
@@ -640,11 +642,15 @@ fun HomeScreen(
         }
     }
     promoBanner?.takeIf { it == promoClearFor && !promoBlocked }?.let { banner ->
-        LaunchedEffect(banner.id) { Logger.i("Promo", "On screen: ${banner.id}") }
+        LaunchedEffect(banner.id) {
+            Logger.i("Promo", "On screen: ${banner.id}")
+            Telemetry.event("promo", "id" to banner.id, "action" to "shown")
+        }
         PromoBanner(
             banner = banner,
             onOpen = {
                 Logger.i("Promo", "Opened ${banner.id}: ${banner.link}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "opened")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
                 val link = banner.link
@@ -665,6 +671,7 @@ fun HomeScreen(
             },
             onClose = {
                 Logger.i("Promo", "Closed ${banner.id}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "closed")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
             },
@@ -757,11 +764,12 @@ fun HomeScreen(
                 )
             },
         ) {
-            Crossfade(targetState = loading, label = "Home Shimmer") { loading ->
+            Crossfade(targetState = loading && !offlineOnly, label = "Home Shimmer") { loading ->
                 if (!loading) {
-                    if (homeData.isEmpty()) {
+                    if (homeData.isEmpty() || offlineOnly) {
                         OfflineErrorState(
-                            onRetry = onRefresh,
+                            offlineOnly = offlineOnly,
+                            onRetry = if (offlineOnly) viewModel::turnOffOfflineOnly else onRefresh,
                             onOpenDownloaded = {
                                 navController.navigate(
                                     LibraryDynamicPlaylistDestination(

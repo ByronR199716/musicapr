@@ -48,7 +48,7 @@ import com.maxrave.simpmusic.ui.component.ShareImageSheet
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsCardMaxWidth
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.theme.fontFamily
+import com.maxrave.simpmusic.ui.theme.poppinsFontFamily
 import com.maxrave.simpmusic.viewModel.AnalyticsUiState
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.Font
@@ -176,11 +176,12 @@ private fun listeningReceipt(
     val end = uiState.periodEnd
     // At the present the range's own name says it. Once the navigator has stepped back, "Last 30
     // days" would name the wrong thirty, so the receipt prints the span the navigator shows.
+    // A custom range has no name of its own, so it always prints its dates.
     val period =
-        if (uiState.periodOffset == 0 || start == null || end == null) {
-            stringResource(uiState.dayRange.labelRes())
-        } else {
+        if (start != null && end != null && (uiState.customRange != null || uiState.periodOffset != 0)) {
             formatPeriodSpan(start, end)
+        } else {
+            stringResource(uiState.dayRange.labelRes())
         }
     val printedOn = remember { now().date }
     return ListeningReceipt(
@@ -280,7 +281,7 @@ private fun ListeningReceiptPaper(
             modifier = Modifier.fillMaxWidth(),
             style =
                 TextStyle(
-                    fontFamily = fontFamily(),
+                    fontFamily = poppinsFontFamily(),
                     fontWeight = FontWeight.Bold,
                     fontSize = 38.sp,
                     lineHeight = 40.sp,
@@ -293,7 +294,7 @@ private fun ListeningReceiptPaper(
             modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
             style =
                 TextStyle(
-                    fontFamily = fontFamily(),
+                    fontFamily = poppinsFontFamily(),
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                     color = Ink,

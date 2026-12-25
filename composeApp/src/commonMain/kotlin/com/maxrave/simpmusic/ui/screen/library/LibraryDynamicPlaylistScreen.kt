@@ -108,7 +108,12 @@ import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.lower_plays
 import simpmusic.composeapp.generated.resources.most_played
 import simpmusic.composeapp.generated.resources.remove_download
+import simpmusic.composeapp.generated.resources.replay_mix
+import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 import simpmusic.composeapp.generated.resources.search
+import simpmusic.composeapp.generated.resources.smart_unplayed
+import simpmusic.composeapp.generated.resources.smart_gems
+import simpmusic.composeapp.generated.resources.smart_forgotten
 import simpmusic.composeapp.generated.resources.seconds
 import simpmusic.composeapp.generated.resources.wrapped
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
@@ -117,6 +122,7 @@ import simpmusic.composeapp.generated.resources.wrapped_recap_subtitle
 import simpmusic.composeapp.generated.resources.your_top_albums
 import simpmusic.composeapp.generated.resources.your_top_artists
 import simpmusic.composeapp.generated.resources.your_top_tracks
+import com.maxrave.simpmusic.ui.component.DownloadStatusCard
 
 @Composable
 @ExperimentalMaterial3Api
@@ -147,14 +153,19 @@ fun LibraryDynamicPlaylistScreen(
     val mostPlayed by viewModel.listMostPlayedSong.collectAsStateWithLifecycle()
     var tempMostPlayed by remember { mutableStateOf(emptyList<SongEntity>()) }
     val downloaded by viewModel.listDownloadedSong.collectAsStateWithLifecycle()
+    val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
     var tempDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
     val cached by viewModel.listCachedSong.collectAsStateWithLifecycle()
     var tempCached by remember { mutableStateOf(emptyList<SongEntity>()) }
+    val replayMix by viewModel.listReplayMixSong.collectAsStateWithLifecycle()
+    var tempReplayMix by remember { mutableStateOf(emptyList<SongEntity>()) }
     val monthlyRecap by viewModel.listMonthlyRecapSong.collectAsStateWithLifecycle()
     var tempMonthlyRecap by remember { mutableStateOf(emptyList<SongEntity>()) }
     val artistLiked by viewModel.listArtistLikedSong.collectAsStateWithLifecycle()
     val artistLikedName by viewModel.artistLikedName.collectAsStateWithLifecycle()
     var tempArtistLiked by remember { mutableStateOf(emptyList<SongEntity>()) }
+    val smart by viewModel.listSmartSong.collectAsStateWithLifecycle()
+    var tempSmart by remember { mutableStateOf(emptyList<SongEntity>()) }
     val analyticsUIState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     var tempTopTracks by remember { mutableStateOf(analyticsUIState.topTracks.data ?: emptyList()) }
     var tempTopArtists by remember { mutableStateOf(analyticsUIState.topArtists.data ?: emptyList()) }
@@ -174,24 +185,37 @@ fun LibraryDynamicPlaylistScreen(
         if (parsed is LibraryDynamicPlaylistType.ArtistLiked) {
             viewModel.getArtistLikedSong(parsed)
         }
+        if (parsed is LibraryDynamicPlaylistType.Smart) {
+            viewModel.getSmartSong(parsed.kind)
+        }
         // Read afresh on every visit: the player cache is not a table anything can observe.
         if (parsed == LibraryDynamicPlaylistType.Cached) {
             viewModel.getCachedSong()
         }
+        // Read on every visit too: the mix changes once a day.
+        if (parsed == LibraryDynamicPlaylistType.ReplayMix) {
+            viewModel.getReplayMixSong()
+        }
         // A top list opened from an older period. This screen gets its own analytics view model,
         // which starts on the latest period, so without this every older period opened as the
         // newest one.
-        parsed.topListRange()?.let { (start, end) -> analyticsViewModel.showRange(start, end) }
+        // A list opened from a custom range carries no range name (dayRange is null) and counts to the
+        // last millisecond of its day, as Analytics does for that range.
+        parsed.topListRange()?.let { (start, end) ->
+            analyticsViewModel.showRange(start, end, wholeLastSecond = parsed.topListDayRange() == null)
+        }
     }
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the
     // filtered list too, not only the full one.
-    LaunchedEffect(query, downloaded) {
+    LaunchedEffect(query, downloaded, smart) {
+        tempSmart = smart.filter { it.matches(query) }
         tempFavorite = favorite.filter { it.matches(query) }
         tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
         tempMostPlayed = mostPlayed.filter { it.matches(query) }
         tempDownloaded = downloaded.filter { it.matches(query) }
         tempCached = cached.filter { it.matches(query) }
+        tempReplayMix = replayMix.filter { it.matches(query) }
         tempMonthlyRecap = monthlyRecap.filter { it.matches(query) }
         tempArtistLiked = artistLiked.filter { it.matches(query) }
         tempTopTracks =
@@ -385,7 +409,9 @@ fun LibraryDynamicPlaylistScreen(
                 else -> {}
             }
         } else {
-            items(
+            // Read before the status card below: this `when` relies on the `if` chain around it having
+            // ruled out the other types, which a statement in between can hide from the compiler.
+            val songs =
                 when (type) {
                     LibraryDynamicPlaylistType.Downloaded -> {
                         if (query.isNotEmpty() && showSearchBar) {
@@ -419,6 +445,14 @@ fun LibraryDynamicPlaylistScreen(
                         }
                     }
 
+                    LibraryDynamicPlaylistType.ReplayMix -> {
+                        if (query.isNotEmpty() && showSearchBar) {
+                            tempReplayMix
+                        } else {
+                            replayMix
+                        }
+                    }
+
                     // Kept as an explicit branch rather than an `else`: the three cases above are
                     // reachable only because the `if` chain around this block has already ruled
                     // out every other object, and an `else` here would silently swallow the next
@@ -431,6 +465,10 @@ fun LibraryDynamicPlaylistScreen(
                         }
                     }
 
+                    is LibraryDynamicPlaylistType.Smart -> {
+                        if (query.isNotEmpty() && showSearchBar) tempSmart else smart
+                    }
+
                     is LibraryDynamicPlaylistType.ArtistLiked -> {
                         if (query.isNotEmpty() && showSearchBar) {
                             tempArtistLiked
@@ -438,7 +476,21 @@ fun LibraryDynamicPlaylistScreen(
                             artistLiked
                         }
                     }
-                },
+                }
+            if (type == LibraryDynamicPlaylistType.Downloaded) {
+                item(key = "download_status") {
+                    DownloadStatusCard(
+                        active = downloadStatus.active,
+                        paused = downloadStatus.paused,
+                        failed = downloadStatus.failed,
+                        onPauseAll = viewModel::pauseAllDownloads,
+                        onResume = viewModel::resumeAllDownloads,
+                        onRetry = viewModel::retryFailedDownloads,
+                    )
+                }
+            }
+            items(
+                songs,
                 key = { it.hashCode() },
             ) { song ->
                 SongFullWidthItems(
@@ -570,6 +622,8 @@ fun LibraryDynamicPlaylistScreen(
                     stringResource(Res.string.album_length, downloaded.size.toString(), "")
                 LibraryDynamicPlaylistType.Cached ->
                     stringResource(Res.string.album_length, cached.size.toString(), "")
+                LibraryDynamicPlaylistType.ReplayMix ->
+                    stringResource(Res.string.replay_mix_subtitle)
                 LibraryDynamicPlaylistType.Followed ->
                     "${followed.size} ${stringResource(Res.string.artists)}"
                 is LibraryDynamicPlaylistType.MonthlyRecap ->
@@ -579,6 +633,8 @@ fun LibraryDynamicPlaylistScreen(
                         pluralStringResource(Res.plurals.liked_songs_count, artistLiked.size, artistLiked.size),
                         artistLikedName,
                     ).joinToString(" · ")
+                is LibraryDynamicPlaylistType.Smart ->
+                    stringResource(Res.string.album_length, smart.size.toString(), "")
                 is LibraryDynamicPlaylistType.TopTracks,
                 is LibraryDynamicPlaylistType.TopArtists,
                 is LibraryDynamicPlaylistType.TopAlbums -> topListSubtitle(type)
@@ -736,8 +792,16 @@ fun LibraryDynamicPlaylistScreen(
                                     (if (query.isNotEmpty() && showSearchBar) tempMostPlayed else mostPlayed)
                                         .map { it.videoId }
 
+                                LibraryDynamicPlaylistType.ReplayMix ->
+                                    (if (query.isNotEmpty() && showSearchBar) tempReplayMix else replayMix)
+                                        .map { it.videoId }
+
                                 is LibraryDynamicPlaylistType.ArtistLiked ->
                                     (if (query.isNotEmpty() && showSearchBar) tempArtistLiked else artistLiked)
+                                        .map { it.videoId }
+
+                                is LibraryDynamicPlaylistType.Smart ->
+                                    (if (query.isNotEmpty() && showSearchBar) tempSmart else smart)
                                         .map { it.videoId }
 
                                 else -> emptyList()
@@ -804,6 +868,12 @@ sealed class LibraryDynamicPlaylistType {
     data object Cached : LibraryDynamicPlaylistType()
 
     /**
+     * The local Replay Mix: the songs played most in the last week, then the last month, rebuilt
+     * once a day. Plays as a radio that goes on past its list (see `REPLAY_MIX_PLAYLIST_ID`).
+     */
+    data object ReplayMix : LibraryDynamicPlaylistType()
+
+    /**
      * The three top lists carry the period they were opened for, so the list on screen is the one
      * the user was looking at rather than whatever period this screen's own view model starts on.
      *
@@ -855,6 +925,13 @@ sealed class LibraryDynamicPlaylistType {
         val channelId: String,
     ) : LibraryDynamicPlaylistType()
 
+    /** Musica Pr: listas inteligentes armadas con tus Me gusta. */
+    data class Smart(
+        val kind: SmartKind,
+    ) : LibraryDynamicPlaylistType()
+
+    enum class SmartKind { FORGOTTEN, HIDDEN_GEMS, UNPLAYED }
+
     /**
      * The fixed name, for the callers that resolve a resource without composition.
      *
@@ -872,11 +949,18 @@ sealed class LibraryDynamicPlaylistType {
             MostPlayed -> Res.string.most_played
             Downloaded -> Res.string.downloaded
             Cached -> Res.string.cached
+            ReplayMix -> Res.string.replay_mix
             is TopAlbums -> Res.string.your_top_albums
             is TopArtists -> Res.string.your_top_artists
             is TopTracks -> Res.string.your_top_tracks
             is MonthlyRecap -> Res.string.wrapped
             is ArtistLiked -> Res.string.liked_songs
+            is Smart ->
+                when (kind) {
+                    SmartKind.FORGOTTEN -> Res.string.smart_forgotten
+                    SmartKind.HIDDEN_GEMS -> Res.string.smart_gems
+                    SmartKind.UNPLAYED -> Res.string.smart_unplayed
+                }
         }
 
     /**
@@ -943,6 +1027,7 @@ sealed class LibraryDynamicPlaylistType {
             MostPlayed -> "most_played"
             Downloaded -> "downloaded"
             Cached -> "cached"
+            ReplayMix -> "replay_mix"
             is TopAlbums -> TOP_ALBUMS + periodSuffix()
             is TopArtists -> TOP_ARTISTS + periodSuffix()
             is TopTracks -> TOP_TRACKS + periodSuffix()
@@ -950,6 +1035,7 @@ sealed class LibraryDynamicPlaylistType {
             // readable in a log or a deep link without parsing it back.
             is MonthlyRecap -> "${RECAP_PREFIX}${year}_${month.toString().padStart(2, '0')}"
             is ArtistLiked -> ARTIST_LIKED_PREFIX + channelId
+            is Smart -> SMART_PREFIX + kind.name
         }
 
     companion object {
@@ -958,6 +1044,7 @@ sealed class LibraryDynamicPlaylistType {
         private const val TOP_TRACKS = "top_tracks"
         private const val TOP_ARTISTS = "top_artists"
         private const val TOP_ALBUMS = "top_albums"
+        private const val SMART_PREFIX = "smart_"
 
         fun toType(input: String): LibraryDynamicPlaylistType =
             when (input) {
@@ -966,6 +1053,7 @@ sealed class LibraryDynamicPlaylistType {
                 "most_played" -> MostPlayed
                 "downloaded" -> Downloaded
                 "cached" -> Cached
+                "replay_mix" -> ReplayMix
                 TOP_ALBUMS -> TopAlbums()
                 TOP_ARTISTS -> TopArtists()
                 TOP_TRACKS -> TopTracks()
@@ -973,6 +1061,7 @@ sealed class LibraryDynamicPlaylistType {
                     parseTopList(input)
                         ?: parseMonthlyRecap(input)
                         ?: parseArtistLiked(input)
+                        ?: SmartKind.entries.firstOrNull { SMART_PREFIX + it.name == input }?.let(::Smart)
                         ?: throw IllegalArgumentException("Unknown type: $input")
             }
 

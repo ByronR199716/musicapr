@@ -15,6 +15,18 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <plurals name="downloading_songs">
+        <item quantity="one">Downloading %1$d song</item>
+        <item quantity="other">Downloading %1$d songs</item>
+    </plurals>
+    <plurals name="downloads_paused">
+        <item quantity="one">%1$d download paused</item>
+        <item quantity="other">%1$d downloads paused</item>
+    </plurals>
+    <plurals name="downloads_failed">
+        <item quantity="one">%1$d download failed</item>
+        <item quantity="other">%1$d downloads failed</item>
+    </plurals>
     <plurals name="library_artist_count">
         <item quantity="one">%1$d artist</item>
         <item quantity="other">%1$d artists</item>
@@ -145,7 +157,7 @@
     <string name="developer_blog">Developer Blog</string>
     <string name="developer_blog_tagline">Read dev notes, tutorials &amp; behind-the-scenes</string>
     <string name="blog_promo_title">Something new from the dev</string>
-    <string name="blog_promo_message">I just launched the SimpMusic blog at simpmusic.org — sharing the story behind SimpMusic, music-tech deep dives, and engineering notes. Give it a read if you're curious ✨</string>
+    <string name="blog_promo_message">I just launched the PremiumMusic blog at simpmusic.org — sharing the story behind PremiumMusic, music-tech deep dives, and engineering notes. Give it a read if you're curious ✨</string>
     <string name="visit_blog">Visit blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Title</string>
@@ -157,6 +169,7 @@
     <string name="queue">Queue</string>
     <string name="recently">Recently</string>
     <string name="settings">Settings</string>
+    <string name="search_settings">Search settings</string>
     <string name="now_playing_upper">NOW PLAYING</string>
     <string name="radio_mix_upper">RADIO/MIX</string>
     <string name="radio_mix">Radio/Mix</string>
@@ -279,7 +292,16 @@
     <string name="update_playlist">Update playlist from YouTube Music</string>
     <string name="backup_create_success">Backup create success</string>
     <string name="backup_create_failed">Backup create failed</string>
-    <string name="main_lyrics_provider">Main Lyrics Provider</string>
+    <string name="lyrics_sources">Lyrics sources</string>
+    <string name="lyrics_sources_off">All sources are off</string>
+    <string name="log_in_to_spotify_first">Log in to Spotify first</string>
+    <string name="prefer_word_by_word">Prefer word by word</string>
+    <string name="prefer_word_by_word_description">Keep looking down the list when a source only has line-synced lyrics</string>
+    <string name="find_other_lyrics">Find other lyrics</string>
+    <string name="use_these_lyrics">Use these lyrics</string>
+    <string name="back_to_automatic_lyrics">Back to automatic lyrics</string>
+    <string name="find_lyrics_nothing">No lyrics found. Try changing the title or the artist.</string>
+    <string name="find_lyrics_no_answer">No answer from %1$s</string>
     <string name="use_ai_translation">Use AI Lyric Translation</string>
     <string name="use_ai_translation_description">Enable lyrics translation using AI</string>
     <string name="translation_language">Translation Language</string>
@@ -306,7 +328,7 @@
     <string name="older_first">Older First</string>
     <string name="newer_first">Newer First</string>
     <string name="added_date">Added date</string>
-    <string name="credit_app">A simple music app using YouTube Music for backend \n\nSimpMusic is an open source project to stream music from YouTube and YouTube Music without ads and tracking. SimpMusic provides many features:\n\n - Streaming music \n - Synced lyrics\n - Personalize data\n - etc… \n\nSimpMusic is always free and no ads\n\nBuild with ❤️ from Tuan Minh Nguyen Duc (maxrave-dev)</string>
+    <string name="credit_app">A simple music app using YouTube Music for backend \n\nSimpMusic is an open source project to stream music from YouTube and YouTube Music without ads and tracking. PremiumMusic provides many features:\n\n - Streaming music \n - Synced lyrics\n - Personalize data\n - etc… \n\nSimpMusic is always free and no ads\n\nBuild with ❤️ from Tuan Minh Nguyen Duc (maxrave-dev)</string>
     <string name="issue_tracker">Issue Tracker</string>
     <string name="copyright" translatable="false">©2023-%1$s Tuan Minh Nguyen Duc (maxrave-dev)</string>
     <string name="featured_playlists">Featured Playlists</string>
@@ -317,6 +339,8 @@
     <string name="such_as_music_video_lyrics_video_podcasts_and_more">Such as Music Video, Lyrics Video, Podcasts, and more</string>
     <string name="radio_audio_only">Play audio version instead of MV in radio</string>
     <string name="radio_audio_only_description">Play the audio version instead of the music video when there is one, and skip remixes and mashups that only exist as videos. Playlists and albums are not affected</string>
+    <string name="skip_ai_artists">Skip AI-generated artists in radio</string>
+    <string name="skip_ai_artists_description">Skips channels on AiSList, a community list of AI channels (CC BY-NC 4.0), updated daily. Playlists and albums are not affected</string>
     <string name="video_quality">Video Quality</string>
     <plurals name="n_song">
         <item quantity="one">%d song</item>
@@ -346,6 +370,13 @@
     <string name="equalizer_presets">Presets</string>
     <string name="equalizer_preset_custom">Custom</string>
     <string name="equalizer_reset">Reset</string>
+    <string name="equalizer_presets_yours">Yours</string>
+    <string name="equalizer_save_preset">Save preset</string>
+    <string name="equalizer_preset_name">Preset name</string>
+    <string name="equalizer_delete_preset">Delete %1$s?</string>
+    <string name="equalizer_per_output">Separate curve for each device</string>
+    <string name="equalizer_editing_output">Now editing: %1$s</string>
+    <string name="equalizer_output_unknown">Play something to see which device is in use</string>
     <string name="equalizer_autoeq" translatable="false">AutoEq</string>
     <string name="equalizer_autoeq_choose">Choose headphone</string>
     <string name="equalizer_autoeq_search">Headphone model</string>
@@ -365,9 +396,34 @@
     <string name="eight_d_period">Time per revolution</string>
     <string name="eight_d_seconds_unit">s</string>
     <string name="eight_d_unavailable">8D is unavailable in this audio engine</string>
+    <string name="audio_modulation">Chorus and flanger</string>
+    <string name="audio_modulation_description">Thickens the sound, or sweeps through it like a jet</string>
+    <string name="modulation_chorus">Chorus</string>
+    <string name="modulation_flanger">Flanger</string>
+    <string name="audio_distortion">Distortion</string>
+    <string name="audio_distortion_description">Overdrives the sound</string>
+    <string name="audio_crossfeed">Crossfeed</string>
+    <string name="audio_crossfeed_description">On headphones, lets each ear hear a little of the other side, as speakers do</string>
+    <string name="audio_night_mode">Night mode</string>
+    <string name="audio_night_mode_description">Lifts the quiet parts, for listening at a low volume</string>
+    <string name="audio_mono_balance">Mono and balance</string>
+    <string name="audio_mono_balance_description">Both ears hear the same, or one side plays louder</string>
+    <string name="effect_level_light">Light</string>
+    <string name="effect_level_medium">Medium</string>
+    <string name="effect_level_strong">Strong</string>
+    <string name="channels_stereo">Stereo</string>
+    <string name="channels_mono">Mono</string>
+    <string name="balance">Balance</string>
+    <string name="balance_left">Left</string>
+    <string name="balance_right">Right</string>
+    <string name="balance_left_short">L</string>
+    <string name="balance_right_short">R</string>
     <string name="effect_time">Time</string>
     <string name="effect_feedback">Feedback</string>
     <string name="effect_mix">Mix</string>
+    <string name="effect_speed">Speed</string>
+    <string name="effect_depth">Depth</string>
+    <string name="effect_amount">Amount</string>
     <string name="delay_preset_slapback">Slapback</string>
     <string name="delay_preset_quarter">Quarter</string>
     <string name="delay_preset_dub">Dub</string>
@@ -447,6 +503,7 @@
     <string name="theme_mode_system">System default</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_amoled">AMOLED</string>
     <string name="now_playing_style">Now Playing style</string>
     <string name="now_playing_style_spotify">Classic</string>
     <string name="now_playing_style_m3_expressive" translatable="false">Material 3 Expressive</string>
@@ -457,6 +514,11 @@
     <string name="lyrics_style_classic">Classic</string>
     <string name="lyrics_style_apple_music" translatable="false">Apple Music</string>
     <string name="requires_android_12" translatable="false">Android 12+</string>
+    <string name="animated_lyrics_background">Animated lyrics background</string>
+    <string name="animated_lyrics_background_description">Artwork flows behind the lyrics</string>
+    <string name="lyrics_background_pulse">Pulse to the beat</string>
+    <string name="lyrics_background_pulse_description">Background swells with the bass</string>
+    <string name="lyrics_background_pulse_needs_animated">Turn on Animated lyrics background first</string>
     <string name="lyrics_offset">Lyrics timing offset</string>
     <string name="lyrics_offset_message">Shift every lyric line by this many milliseconds. Use a positive number when you hear the audio later than you see it, which is what Bluetooth headphones do, and a negative number to make the lyrics appear earlier.</string>
     <string name="lyrics_offset_value">%1$s ms</string>
@@ -475,6 +537,14 @@
     <string name="romanization_belarusian" translatable="false">Belarusian</string>
     <string name="romanization_kyrgyz" translatable="false">Kyrgyz</string>
     <string name="romanization_macedonian" translatable="false">Macedonian</string>
+    <string name="romanization_bengali" translatable="false">Bengali</string>
+    <string name="romanization_gujarati" translatable="false">Gujarati</string>
+    <string name="romanization_tamil" translatable="false">Tamil</string>
+    <string name="romanization_telugu" translatable="false">Telugu</string>
+    <string name="romanization_kannada" translatable="false">Kannada</string>
+    <string name="romanization_malayalam" translatable="false">Malayalam</string>
+    <string name="romanization_greek" translatable="false">Greek</string>
+    <string name="romanization_georgian" translatable="false">Georgian</string>
     <string name="romanization_japanese_dict_downloading">Downloading the Japanese dictionary…</string>
     <string name="romanization_japanese_dict_ready">Japanese dictionary downloaded</string>
     <string name="romanization_japanese_dict_failed">Couldn't download the Japanese dictionary. Check your connection and select Japanese again to retry.</string>
@@ -512,6 +582,48 @@
     <string name="clear_listening_history_done">Listening history cleared, %1$d songs removed</string>
     <string name="proxy">Proxy</string>
     <string name="proxy_description">Using Proxy to bypass country content blocking</string>
+    <string name="media_quality">Media quality</string>
+    <string name="media_quality_summary">Wi-Fi %1$s · Mobile data %2$s · Download %3$s</string>
+    <string name="media_quality_summary_desktop">Streaming %1$s · Download %2$s</string>
+    <string name="media_quality_note">Quality changes from the next song. A song already downloaded or cached keeps its quality.</string>
+    <string name="media_quality_audio_wifi">Audio · Wi-Fi</string>
+    <string name="media_quality_audio_streaming">Audio · Streaming</string>
+    <string name="media_quality_audio_mobile">Audio · Mobile data</string>
+    <string name="media_quality_audio_download">Audio · Download</string>
+    <string name="media_quality_video_wifi">Video · Wi-Fi</string>
+    <string name="media_quality_video_streaming">Video · Streaming</string>
+    <string name="media_quality_video_mobile">Video · Mobile data</string>
+    <string name="media_quality_video_download">Video · Download</string>
+    <string name="media_quality_artwork">Artwork</string>
+    <string name="media_quality_same_as_wifi">Same as Wi-Fi</string>
+    <string name="media_quality_kbps">%1$s kbps</string>
+    <string name="media_quality_rate">%1$s kbps · %2$s MB/hr</string>
+    <string name="media_quality_rate_premium">%1$s kbps · %2$s MB/hr · YT Premium</string>
+    <string name="media_quality_mobile_footer">Mobile data means a network your phone meters, hotspots included.</string>
+    <string name="smaller_artwork_mobile">Smaller artwork on mobile data</string>
+    <string name="smaller_artwork_mobile_description">Loads artwork at the size it is shown</string>
+    <string name="secure_dns">Secure DNS</string>
+    <string name="secure_dns_description">Looks up addresses over HTTPS instead of your network's DNS.</string>
+    <string name="secure_dns_off">Off</string>
+    <string name="secure_dns_custom">Custom…</string>
+    <string name="secure_dns_custom_url">DNS-over-HTTPS URL</string>
+    <string name="secure_dns_test_again">Test again</string>
+    <string name="secure_dns_testing">Testing…</string>
+    <string name="secure_dns_millis">%1$s ms</string>
+    <string name="secure_dns_works">Works · %1$s ms</string>
+    <string name="secure_dns_not_reachable">Not reachable</string>
+    <string name="secure_dns_unreachable">Could not connect to this server.</string>
+    <string name="secure_dns_not_doh">Not a DNS-over-HTTPS server. Check the URL.</string>
+    <string name="secure_dns_no_answer">This server answered without an address.</string>
+    <string name="secure_dns_timeout">No answer within 5 seconds.</string>
+    <string name="offline_only">Downloaded music only</string>
+    <string name="offline_only_description">Plays only what you downloaded and stops using the internet</string>
+    <string name="offline_only_home_message">PremiumMusic plays only what you downloaded. Turn it off to browse and stream again.</string>
+    <string name="turn_off">Turn off</string>
+    <string name="pause_all">Pause all</string>
+    <string name="resume_downloads">Resume</string>
+    <string name="retry_failed_downloads">Retry %1$d</string>
+    <string name="offline_only_not_downloaded">Not downloaded. Turn off Downloaded music only to play it.</string>
     <string name="proxy_type">Proxy type</string>
     <string name="http">HTTP</string>
     <string name="socks">Socks</string>
@@ -529,6 +641,10 @@
     <string name="lrclib" translatable="false">LRCLIB</string>
     <string name="better_lyrics" translatable="false">BetterLyrics</string>
     <string name="lyrics_provider_lrc">Lyrics provided by LRCLIB</string>
+    <string name="lrc_red" translatable="false">lrc.red</string>
+    <string name="kugou" translatable="false">KuGou</string>
+    <string name="netease" translatable="false">NetEase</string>
+    <string name="lyrics_provided_by">Lyrics provided by %1$s</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
     <string name="continue_playing">Continue Playing</string>
@@ -537,6 +653,8 @@
     <string name="do_not_show_again">Do not show again</string>
     <string name="auto_check_for_update">Automatic check for update</string>
     <string name="auto_check_for_update_description">Checking for update when you open app</string>
+    <string name="usage_statistics">Share usage statistics</string>
+    <string name="usage_statistics_description">Counts such as how often playback works and which features are used. Never songs, searches or accounts. Crash reports are always sent.</string>
     <string name="playback_speed_pitch"><![CDATA[Playback speed & pitch]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[Playback speed & pitch (disabled when crossfade is enabled)]]></string>
     <string name="playback_speed">Playback speed</string>
@@ -579,6 +697,13 @@
     <string name="custom_ai_model_id">Custom AI model ID</string>
     <string name="default_models">Default models are "gemini-2.0-flash" and "gpt-4o"</string>
     <string name="invalid">Invalid</string>
+    <string name="ai_model_id_required">Required for this provider</string>
+    <string name="default_model_kilo">Default model is "kilo-auto/free"</string>
+    <string name="ai_model_id">Model ID</string>
+    <string name="search_ai_models">Search models</string>
+    <string name="other_ai_model">Other…</string>
+    <string name="ai_model_list_unavailable">Couldn't load the model list from %1$s.</string>
+    <string name="back_to_list">Back to list</string>
     <string name="custom_model_id_messages">Please enter the exactly model ID from your AI provider.</string>
     <string name="favorite_podcasts">Favorite Podcasts</string>
     <string name="no_favorite_podcasts">No favorite podcasts</string>
@@ -616,6 +741,10 @@
     <string name="crossfade_skip_album_description">Skip the crossfade between tracks of the same album, so albums meant to run without gaps still do. The transition out of the album still crossfades.</string>
     <string name="youtube_subtitle_language">YouTube Subtitle Translation Language</string>
     <string name="youtube_subtitle_language_message">Type language code (Eg: en) (2 letters). This is the preferred translation language for YouTube subtitles.</string>
+    <string name="youtube_transcript_for_videos">Always use YouTube transcript for video</string>
+    <string name="youtube_transcript_for_videos_description">When a video plays, show the YouTube transcript first, even if the YouTube source is off. Other sources are asked only when the video has none.</string>
+    <string name="youtube_auto_captions">Allow auto-generated captions</string>
+    <string name="youtube_auto_captions_description">Use the captions YouTube generates itself when a video has none written by people.</string>
     <string name="preferred_audio_language">Preferred audio language</string>
     <string name="preferred_audio_language_message">Some videos, mostly podcasts, come with several audio tracks in different languages. Type a language code (Eg: vi) (2 letters) to play that track when it exists. Leave it empty to always play the original audio.</string>
     <string name="original_audio">Original audio</string>
@@ -647,6 +776,18 @@
     <string name="update_channel">Update channel</string>
     <string name="enable_liquid_glass_effect">Enable liquid glass (BETA)</string>
     <string name="enable_liquid_glass_effect_description">Enable iOS's liquid glass effect in some position (Android 13+)</string>
+    <string name="liquid_glass_look">Liquid glass look</string>
+    <string name="liquid_glass_look_description">Make the glass clearer or more tinted</string>
+    <string name="liquid_glass_clear">Clear</string>
+    <string name="liquid_glass_tinted">Tinted</string>
+    <string name="scroll_long_text">Scroll long text</string>
+    <string name="scroll_long_text_description">Titles and names too long for their row scroll across it. Turn off to keep them still</string>
+    <string name="use_system_font">Use system font</string>
+    <string name="use_system_font_description">Show text in your device's font instead of Poppins</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_default">Default</string>
+    <string name="text_size_large">Large</string>
     <string name="your_library">Your library</string>
     <string name="play_explicit_content">Play explicit content</string>
     <string name="play_explicit_content_description">Enable to play explicit content</string>
@@ -670,15 +811,26 @@
     <string name="intro_login_to_lastfm">Log in to scrobble what you listen to</string>
     <string name="enable_scrobbling">Enable scrobbling</string>
     <string name="scrobbling_info">Send what you play to your Last.fm profile</string>
-    <string name="lastfm_login_step_1">Open the Last.fm page and grant SimpMusic access to your account.</string>
-    <string name="lastfm_login_step_2">SimpMusic opens again on its own once you have granted access.</string>
+    <string name="listenbrainz">ListenBrainz</string>
+    <string name="log_in_to_listenbrainz">Log in to ListenBrainz</string>
+    <string name="log_out_from_listenbrainz">Log out from ListenBrainz</string>
+    <string name="intro_login_to_listenbrainz">Paste your user token to scrobble what you listen to</string>
+    <string name="listenbrainz_scrobbling_info">Send what you play to your ListenBrainz profile</string>
+    <string name="listenbrainz_user_token">ListenBrainz user token</string>
+    <string name="listenbrainz_token_message">Copy your user token from listenbrainz.org/settings and paste it here.</string>
+    <string name="user_token">User token</string>
+    <string name="listenbrainz_token_empty">Paste your user token</string>
+    <string name="listenbrainz_token_invalid">This token is not valid</string>
+    <string name="listenbrainz_token_check_failed">Couldn't check the token. Check your connection and try again.</string>
+    <string name="lastfm_login_step_1">Open the Last.fm page and grant PremiumMusic access to your account.</string>
+    <string name="lastfm_login_step_2">PremiumMusic opens again on its own once you have granted access.</string>
     <string name="lastfm_open_authorize_page">Open Last.fm</string>
     <string name="lastfm_login_failed">Could not log in to Last.fm. Please try again.</string>
     <string name="lastfm_paste_callback_title">Did not come back automatically?</string>
     <string name="lastfm_paste_callback_hint">Paste the link your browser was redirected to</string>
     <string name="lastfm_paste_callback_confirm">Continue with this link</string>
-    <string name="discord_login_step_1">Open Discord and allow SimpMusic to show what you're listening to.</string>
-    <string name="discord_login_step_2">SimpMusic opens again on its own once you have allowed it.</string>
+    <string name="discord_login_step_1">Open Discord and allow PremiumMusic to show what you're listening to.</string>
+    <string name="discord_login_step_2">PremiumMusic opens again on its own once you have allowed it.</string>
     <string name="discord_open_authorize_page">Open Discord</string>
     <string name="discord_login_failed">Could not log in to Discord. Please try again.</string>
     <string name="logged_in_as">Logged in as %1$s</string>
@@ -717,6 +869,19 @@
     <string name="analytics_fingerprint">Listening fingerprint</string>
     <string name="analytics_listening_clock">Listening clock</string>
     <string name="analytics_by_decade">Music by decade</string>
+    <string name="analytics_listening_calendar">Listening calendar</string>
+    <string name="analytics_calendar_summary">%1$s plays · %2$s days</string>
+    <string name="analytics_calendar_hint">Tap a day to see its plays</string>
+    <string name="analytics_calendar_less">Less</string>
+    <string name="analytics_calendar_more">More</string>
+    <string name="analytics_calendar_mon">Mon</string>
+    <string name="analytics_calendar_wed">Wed</string>
+    <string name="analytics_calendar_fri">Fri</string>
+    <string name="analytics_milestones">Milestones in %1$s</string>
+    <string name="analytics_milestone_minutes">minutes listened</string>
+    <string name="analytics_milestone_songs">songs played</string>
+    <string name="analytics_milestone_artists">artists played</string>
+    <string name="analytics_milestone_next">Next %1$s</string>
     <string name="analytics_vs_previous">vs previous period</string>
     <string name="analytics_no_previous">no previous period</string>
     <string name="analytics_previous_was">previously %1$s</string>
@@ -774,6 +939,8 @@
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing_here">Playing here</string>
     <string name="audio_output_cast">Cast</string>
+    <string name="audio_output_other_devices">Other devices</string>
+    <string name="audio_output_airplay_bluetooth">AirPlay and Bluetooth</string>
     <string name="audio_output_system_default">System default</string>
     <string name="audio_output_wired">Wired headphones</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
@@ -781,13 +948,15 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Import playlists</string>
     <string name="import_playlists_from_other_apps">Import playlists from another app</string>
-    <string name="import_data_intro">Import brings in playlists converted from Spotify or another YT Music client app.\nConverting tool: https://www.simpmusic.org/tools\nIn PremiumMusic, only playlist files in our own format can be imported</string>
+    <string name="import_data_intro">Import brings in playlists converted from Spotify, Apple Music or another YT Music client app, including playlists and albums from a Spotify or Apple Music link.\nConverting tool: https://www.simpmusic.org/tools\nIn PremiumMusic, only playlist files in our own format can be imported</string>
     <string name="import_reading_file">Reading file…</string>
+    <string name="import_progress_matching">Finding songs on YouTube Music: %1$d of %2$d</string>
     <string name="import_progress_songs">%1$d of %2$d songs</string>
     <string name="import_result">Created %1$d playlists and imported %2$d songs.</string>
+    <string name="import_result_not_found">%1$d songs were not found on YouTube Music and were left out.</string>
     <string name="import_result_skipped">%1$d entries were skipped because their song was missing from the file.</string>
     <string name="import_failed">Import failed</string>
-    <string name="import_invalid_file">This file is not a valid SimpMusic import file. Convert your library at simpmusic.org first.</string>
+    <string name="import_invalid_file">This file is not a valid PremiumMusic import file. Convert your library at simpmusic.org first.</string>
     <string name="analytics">Analytics</string>
     <string name="select_all">Select all</string>
     <string name="n_selected">%1$d selected</string>
@@ -840,6 +1009,20 @@
     <string name="lt_waiting_approval">Waiting for the host</string>
     <string name="lt_waiting_approval_desc">They need to let you in. If the code is wrong you will get an error instead.</string>
     <string name="lt_cancel_join">Cancel</string>
+    <string name="lt_required">Required</string>
+    <string name="lt_display_name_required">Enter a display name to create or join a room</string>
+    <string name="lt_room_code_incomplete">Enter the room code, %1$d letters and numbers</string>
+    <string name="lt_show_qr">Show QR code</string>
+    <string name="lt_qr_title">Scan to join</string>
+    <string name="lt_qr_desc">Scan it in PremiumMusic, or with a phone's camera app if PremiumMusic is installed there. Everyone has to be on the same server.</string>
+    <string name="lt_scan_qr">Scan QR code</string>
+    <string name="lt_scan_qr_image">Read QR code from an image</string>
+    <string name="lt_scan_hint">Point the camera at the room's QR code</string>
+    <string name="lt_scan_not_a_room">That QR code is not a Listen Together room</string>
+    <string name="lt_scan_unreadable">No Listen Together QR code found in that image</string>
+    <string name="lt_scan_camera_needed">PremiumMusic uses the camera only to scan the room's QR code.</string>
+    <string name="lt_scan_camera_blocked">Camera access is turned off for PremiumMusic. Turn it on in Settings to scan the code.</string>
+    <string name="lt_already_in_room">Leave this room before joining another one</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="share_lyrics_select_title">Select lines</string>
     <string name="share_lyrics_selected_count">%1$d lines selected</string>
@@ -968,23 +1151,23 @@
     <string name="library_sync_peer_not_synced">%1$s · not synced yet</string>
     <string name="library_sync_just_now">just now</string>
     <string name="library_sync_minutes_ago">%1$d min ago</string>
-    <string name="library_sync_desktop_instructions">On your phone, open SimpMusic → Settings → Library sync, then scan this code.</string>
+    <string name="library_sync_desktop_instructions">On your phone, open PremiumMusic → Settings → Library sync, then scan this code.</string>
     <string name="library_sync_windows_public">Windows is blocking your phones. This network is set to Public, so Windows refuses connections from other devices. Set it to Private.</string>
     <string name="library_sync_open_network_settings">Open network settings</string>
     <string name="library_sync_port_in_use">Another app is using port 48517. Close it and try again.</string>
     <string name="library_sync_failed">Something went wrong: %1$s</string>
     <string name="library_sync_paired_with">Paired with %1$s.</string>
-    <string name="library_sync_first_sync_desktop">The first sync is running on your phone. Keep SimpMusic open on both devices until it finishes.</string>
+    <string name="library_sync_first_sync_desktop">The first sync is running on your phone. Keep PremiumMusic open on both devices until it finishes.</string>
     <string name="library_sync_remove">Remove</string>
     <string name="library_sync_remove_title">Remove %1$s?</string>
     <string name="library_sync_remove_message">%1$s stops syncing with this computer. Changes made on it since the last sync stay on that phone only. Nothing is deleted on either device.</string>
     <string name="library_sync_settings_from">Settings from %1$s</string>
     <string name="library_sync_settings_differ_desktop">These differ from this computer's:</string>
     <string name="library_sync_settings_differ_android">These differ from this phone's:</string>
-    <string name="library_sync_apply_question">Apply them? SimpMusic restarts.</string>
+    <string name="library_sync_apply_question">Apply them? PremiumMusic restarts.</string>
     <string name="library_sync_not_now">Not now</string>
     <string name="library_sync_apply_restart">Apply &amp; restart</string>
-    <string name="library_sync_desktop_footer">Your phones sync by themselves when SimpMusic opens on them and every 15 minutes, while SimpMusic is open on this computer. Downloads and device settings stay on each device.</string>
+    <string name="library_sync_desktop_footer">Your phones sync by themselves when PremiumMusic opens on them and every 15 minutes, while PremiumMusic is open on this computer. Downloads and device settings stay on each device.</string>
     <string name="library_sync_pair_another">Pair another phone</string>
     <string name="library_sync_pair_phone">Pair a phone</string>
     <string name="library_sync_logins_title">Use sign-ins from %1$s?</string>
@@ -999,14 +1182,14 @@
     <string name="library_sync_computer">Computer</string>
     <string name="library_sync_syncs">Syncs</string>
     <string name="library_sync_syncs_value">Likes, artists, albums, podcasts, playlists, history</string>
-    <string name="library_sync_first_sync_phone">First sync in progress. Keep SimpMusic open on both devices.</string>
+    <string name="library_sync_first_sync_phone">First sync in progress. Keep PremiumMusic open on both devices.</string>
     <string name="library_sync_syncing">Syncing…</string>
-    <string name="library_sync_last_synced">Last synced %1$s · syncs by itself when SimpMusic opens and every 15 minutes</string>
+    <string name="library_sync_last_synced">Last synced %1$s · syncs by itself when PremiumMusic opens and every 15 minutes</string>
     <string name="library_sync_sync_now">Sync now</string>
     <string name="library_sync_unpair">Unpair</string>
     <string name="library_sync_unpair_title">Unpair from %1$s?</string>
     <string name="library_sync_unpair_message">This phone stops syncing with %1$s. Changes made here since the last sync stay on this phone only. Nothing is deleted on either device.</string>
-    <string name="library_sync_unreachable">Couldn't find %1$s. Make sure SimpMusic is open on it and both devices are on the same Wi-Fi or Tailscale.</string>
+    <string name="library_sync_unreachable">Couldn't find %1$s. Make sure PremiumMusic is open on it and both devices are on the same Wi-Fi or Tailscale.</string>
     <string name="library_sync_needs_nearby">Nearby devices is off, so this phone can't reach your computer.</string>
     <string name="library_sync_allow">Allow</string>
     <string name="library_sync_revoked">Your computer removed this phone.</string>
@@ -1093,6 +1276,7 @@
     <string name="comment_placeholder">Comment…</string>
     <string name="local_playlist">Local playlist</string>
     <string name="create_playlist_description">Build a playlist on this device</string>
+    <string name="create_radio_description">Pick artists and a radio is built from them</string>
     <string name="create_room_description">Start or join a room</string>
     <string name="create_room_live">Your room is live</string>
     <string name="create_new_queue_and_play">Create a new queue and add to play</string>
@@ -1104,6 +1288,8 @@
     <string name="collapse_your_library">Collapse Your library</string>
     <string name="expand_your_library">Expand Your library</string>
     <string name="add_lyrics">Add lyrics</string>
+    <string name="delete_lyrics">Delete lyrics</string>
+    <string name="delete_lyrics_confirm">Delete lyrics?</string>
     <string name="add_lyrics_placeholder">[00:12.30] First line</string>
     <string name="add_lyrics_hint"><![CDATA[Start each line with a time like [01:23.45]. Put <01:23.45> before each word to sync it word by word.]]></string>
     <plurals name="add_lyrics_lines">
@@ -1141,7 +1327,7 @@
     <string name="browser_login_found">%1$s sign-in cookies found</string>
     <string name="browser_login_missing">No %1$s sign-in cookies found. Sign in in this browser profile, then refresh.</string>
     <string name="browser_login_permission">Permission is required to read this profile. Allow access, then try again.</string>
-    <string name="browser_login_full_disk_access">Allow SimpMusic in Privacy &amp; Security → Full Disk Access. Use + to add the app if it is not listed, then return here.</string>
+    <string name="browser_login_full_disk_access">Allow PremiumMusic in Privacy &amp; Security → Full Disk Access. Use + to add the app if it is not listed, then return here.</string>
     <string name="browser_login_open_settings">Open System Settings</string>
     <string name="browser_login_unreadable">This profile could not be read. Try again, or close the browser and refresh.</string>
     <string name="browser_login_unsupported">This profile uses unsupported cookie encryption. Use manual sign-in or send sign-ins from your phone.</string>
@@ -1151,4 +1337,86 @@
     <string name="browser_login_rejected">Sign-in could not be verified. Check your connection, or sign in again in this browser profile and refresh.</string>
     <string name="browser_login_refresh">Refresh browser profiles</string>
     <string name="soundcloud_play_count_info">%1$s - song info</string>
+    <string name="replay_mix">Replay Mix</string>
+    <string name="replay_mix_subtitle">Your most played lately · updated daily</string>
+    <string name="app_icon_title">App icon</string>
+    <string name="app_icon_liquid_glass">Liquid Glass</string>
+    <string name="app_icon_old_school">Old-school</string>
+    <string name="app_icon_minimalism_light">Minimalism Light</string>
+    <string name="app_icon_minimalism_dark">Minimalism Dark</string>
+    <string name="app_icon_pixel">Pixel</string>
+    <string name="app_icon_close_warning">Changing the app icon will close your app. Open it again from the new icon. Are you sure?</string>
+    <string name="block_song_or_artist">Block song or artist</string>
+    <string name="block_description">Blocked songs and artists stay out of radio, Endless queue and Home. Playlists and albums are not affected.</string>
+    <string name="blocked_songs_and_artists">Blocked songs and artists</string>
+    <string name="blocked_none">Nothing blocked</string>
+    <string name="blocked_empty">Block a song or an artist from the menu of any song</string>
+    <string name="unblock">Unblock</string>
+    <string name="skip_disliked_songs">Skip disliked songs</string>
+    <string name="skip_disliked_songs_description">Moves on when a song you disliked on YouTube comes up. A song you tap yourself still plays</string>
+    <string name="pause_when_muted">Pause when muted</string>
+    <string name="pause_when_muted_description">Pauses when the volume reaches zero and plays again when it comes back</string>
+    <string name="resume_long_tracks">Resume podcasts and long tracks</string>
+    <string name="resume_long_tracks_description">Starts podcasts and tracks over 10 minutes where you left off</string>
+    <string name="remove_dislike">Remove dislike</string>
+    <string name="dislike_removed">Dislike removed</string>
+    <string name="sleep_end_of_queue">End of queue</string>
+    <string name="sleep_end_of_album">End of album</string>
+    <string name="sleep_radio_never_ends">Radio never ends</string>
+    <string name="sleep_songs_hint">Counts the song playing now</string>
+    <plurals name="sleep_timer_songs_left">
+        <item quantity="one">Sleep Timer - %1$d song left</item>
+        <item quantity="other">Sleep Timer - %1$d songs left</item>
+    </plurals>
+    <string name="sleep_timer_end_of_queue">Sleep Timer - End of queue</string>
+    <string name="recognize_history">Recognized songs</string>
+    <string name="recognize_history_empty">Songs you recognize are kept here</string>
+    <string name="episode_time_left">%1$s left</string>
+    <string name="genres">Genres</string>
+    <string name="looking_up">Looking up…</string>
+    <string name="analytics_top_genres">Top genres</string>
+    <string name="analytics_genre_coverage">Based on the %1$s of plays whose songs YouTube tagged with a genre. A song with several genres counts for each.</string>
+    <plurals name="analytics_genre_looking_up">
+        <item quantity="one">Looking up genres for %1$d song…</item>
+        <item quantity="other">Looking up genres for %1$d songs…</item>
+    </plurals>
+    <string name="analytics_sessions">Listening sessions</string>
+    <string name="analytics_longest_session">Longest session</string>
+    <string name="custom_range">Custom range…</string>
+    <string name="analytics_custom">Custom</string>
+    <string name="you_and_artist">You and %1$s</string>
+    <string name="artist_you_plays">Plays</string>
+    <string name="artist_you_time">Listening time</string>
+    <string name="artist_you_first">First listened</string>
+    <string name="artist_you_top_song">Top song</string>
+    <plurals name="artist_you_top_song_plays">
+        <item quantity="one">%1$s · %2$d play</item>
+        <item quantity="other">%1$s · %2$d plays</item>
+    </plurals>
+    <string name="share_as_image">Share as image</string>
+    <string name="share_link">Share link</string>
+    <string name="help_and_feedback">Help &amp; feedback</string>
+    <string name="help_discord">Discord</string>
+    <string name="help_discord_description">Ask the community</string>
+    <string name="help_report_bug">Report a bug</string>
+    <string name="help_report_bug_description">GitHub issues</string>
+    <string name="help_reddit">Reddit</string>
+    <string name="help_reddit_description">r/simpmusic_app</string>
+    <!-- Musica Pr: extras -->
+    <string name="extras_section">Extras</string>
+    <string name="private_session">Private session</string>
+    <string name="private_session_description">No history or searches are saved, and nothing is sent to YouTube or scrobblers</string>
+    <string name="resume_on_headphones">Resume on headphones</string>
+    <string name="resume_on_headphones_description">Resumes if headphones or Bluetooth come back within 10 minutes</string>
+    <string name="smart_mix">Smart mix</string>
+    <string name="smart_mix_save">Save smart mix</string>
+    <string name="smart_mix_building">Building your mix…</string>
+    <string name="smart_mix_empty">Could not build the mix</string>
+    <string name="smart_mix_saved">Mix saved to your playlists</string>
+    <string name="smart_forgotten">Not played in a while</string>
+    <string name="smart_forgotten_description">Liked songs you have not played in 30 days</string>
+    <string name="smart_gems">Hidden gems</string>
+    <string name="smart_gems_description">Liked songs played only once or twice</string>
+    <string name="smart_unplayed">Unplayed favorites</string>
+    <string name="smart_unplayed_description">Liked songs you have never played here</string>
 </resources>

@@ -1,15 +1,21 @@
 package com.maxrave.simpmusic.ui.screen.home.analytics
 
+import kotlinx.datetime.plus
+import kotlinx.datetime.DatePeriod
+import com.maxrave.simpmusic.viewModel.inclusiveDays
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,6 +61,10 @@ import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import simpmusic.composeapp.generated.resources.analytics_avg_per_day
 import simpmusic.composeapp.generated.resources.analytics_busiest_day
 import simpmusic.composeapp.generated.resources.analytics_by_decade
+import simpmusic.composeapp.generated.resources.analytics_calendar_hint
+import simpmusic.composeapp.generated.resources.analytics_calendar_summary
+import simpmusic.composeapp.generated.resources.analytics_listening_calendar
+import simpmusic.composeapp.generated.resources.analytics_milestones
 import simpmusic.composeapp.generated.resources.analytics_fingerprint
 import simpmusic.composeapp.generated.resources.analytics_listening_clock
 import simpmusic.composeapp.generated.resources.analytics_music_ratio
@@ -128,7 +138,15 @@ import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.maxrave.domain.extension.now
+import kotlinx.datetime.LocalDate
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.custom_range
+import simpmusic.composeapp.generated.resources.analytics_custom
+import simpmusic.composeapp.generated.resources.analytics_top_genres
+import simpmusic.composeapp.generated.resources.analytics_longest_session
+import simpmusic.composeapp.generated.resources.analytics_sessions
+import androidx.compose.ui.text.style.TextAlign
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.date_range
 import simpmusic.composeapp.generated.resources.last_30_days
@@ -163,6 +181,9 @@ private val CONTENT_INSET = 24.dp
 /** The wider window follows the Apple Music headers, which sit at 32dp. */
 private val LANDSCAPE_GUTTER = 32.dp
 
+/** Below this the two-column body squeezes its charts and mosaics; Material's expanded width starts here. */
+private val TWO_COLUMN_MIN_WIDTH = 840.dp
+
 /** Status-bar inset + `top = 16.dp` + the 48.dp glass buttons + 16.dp of air below them. */
 private val TOP_STRIP = 80.dp
 
@@ -184,19 +205,24 @@ fun AnalyticsScreen(
     val screenSizeInfo = getScreenSizeInfo()
     val uiState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     val accountName by analyticsViewModel.accountName.collectAsStateWithLifecycle()
+    // Genres of the period on screen, and the lookup of its songs never asked. Run here and not by
+    // the view model: Library's lists create the same view model, and leaving this screen (or
+    // changing the period) must cancel the lookup.
+    LaunchedEffect(uiState.periodStart, uiState.periodEnd) {
+        val start = uiState.periodStart
+        val end = uiState.periodEnd
+        if (start != null && end != null) analyticsViewModel.loadGenres(start, end)
+    }
     var showReceipt by rememberSaveable { mutableStateOf(false) }
     // The receipt has something to print once the period's top tracks and its totals are both in.
     val receiptReady = uiState.topTracks.data?.isNotEmpty() == true && uiState.stats.data != null
+    // Outside the items so a year with no play leaves no section gap behind.
+    val hasListeningYear = uiState.listeningYear.data?.playsByDay?.isNotEmpty() == true
     // Held only to decide whether the Wrapped banner has anything to point at. The entry needs
     // this year's own figures to say what is waiting, so there is no cheaper question to ask —
     // and the banner must be absent, not empty, when the year is too thin to fill a reel.
     val wrappedState by wrappedViewModel.uiState.collectAsStateWithLifecycle()
     val playingTrack by sharedViewModel.nowPlayingState.map { it?.track?.videoId }.collectAsState(null)
-
-    // Which header is used depends on the window's aspect ratio alone, exactly as on Album and
-    // Playlist: a portrait window gets the edge-to-edge artwork header, a landscape one gets the
-    // side-by-side header and a two-column body.
-    val isPortrait = screenSizeInfo.wDP < screenSizeInfo.hDP
 
     var currentItem by remember { mutableStateOf<SongEntity?>(null) }
     var itemBottomSheetShow by remember { mutableStateOf(false) }
@@ -297,12 +323,16 @@ fun AnalyticsScreen(
     // loop that kills the RuntimeShader — see the note in AlbumScreen.
     val headerBackdrop = rememberBackdrop(Color.Black)
 
-    Box(
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
                 .background(pageBackground),
     ) {
+        // A portrait window gets the edge-to-edge artwork header and one column, as on Album and
+        // Playlist. So does a landscape window whose panel is too narrow for two columns, such as
+        // Desktop with the sidebar and Now Playing open beside it.
+        val isPortrait = screenSizeInfo.wDP < screenSizeInfo.hDP || maxWidth < TWO_COLUMN_MIN_WIDTH
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
@@ -372,6 +402,10 @@ fun AnalyticsScreen(
 
             if (isPortrait) {
                 item { QuickFactsSection(uiState, CONTENT_INSET, 2) }
+                if (hasListeningYear) {
+                    item { ListeningCalendarSection(uiState, CONTENT_INSET) }
+                    item { MilestonesSection(uiState, CONTENT_INSET) }
+                }
                 item {
                     RecentlyPlayedSection(
                         uiState, navController, sharedViewModel, selectionState,
@@ -390,11 +424,16 @@ fun AnalyticsScreen(
                 item { FingerprintSection(uiState, CONTENT_INSET) }
                 item { ListeningClockSection(uiState, CONTENT_INSET) }
                 item { DecadeSection(uiState, CONTENT_INSET) }
+                item { GenreSection(uiState, CONTENT_INSET) }
                 item { DateRangeSection(uiState, CONTENT_INSET) }
             } else {
                 // Full width, above the split: it is a reading about the whole period, and a
                 // strip across the top says that in a way a block inside one column cannot.
                 item { QuickFactsSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET, 4) }
+                if (hasListeningYear) {
+                    item { ListeningCalendarSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET) }
+                    item { MilestonesSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET) }
+                }
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = LANDSCAPE_GUTTER),
@@ -431,6 +470,7 @@ fun AnalyticsScreen(
                             FingerprintSection(uiState, CONTENT_INSET)
                             ListeningClockSection(uiState, CONTENT_INSET)
                             DecadeSection(uiState, CONTENT_INSET)
+                            GenreSection(uiState, CONTENT_INSET)
                             DateRangeSection(uiState, CONTENT_INSET)
                         }
                     }
@@ -510,6 +550,7 @@ fun AnalyticsScreen(
                 uiState = uiState,
                 backdrop = headerBackdrop,
                 onPick = { analyticsViewModel.setDayRange(it) },
+                onPickCustom = { start, end -> analyticsViewModel.setCustomRange(start, end) },
             )
         }
 
@@ -533,18 +574,40 @@ private fun DayRangePill(
     uiState: AnalyticsUiState,
     backdrop: PlatformBackdrop,
     onPick: (AnalyticsUiState.DayRange) -> Unit,
+    onPickCustom: (LocalDate, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var pickingDates by rememberSaveable { mutableStateOf(false) }
+    // A custom range says only "Custom" here: its dates sit in the PeriodNavigator below. Printed in
+    // the pill they ran into the Back button on a 360dp phone, the two being placed independently.
     val label =
         stringResource(
-            when (uiState.dayRange) {
-                AnalyticsUiState.DayRange.LAST_7_DAYS -> Res.string.last_7_days
-                AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.last_30_days
-                AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.last_90_days
-                AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
+            if (uiState.customRange != null) {
+                Res.string.analytics_custom
+            } else {
+                when (uiState.dayRange) {
+                    AnalyticsUiState.DayRange.LAST_7_DAYS -> Res.string.last_7_days
+                    AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.last_30_days
+                    AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.last_90_days
+                    AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
+                }
             },
         )
+    if (pickingDates) {
+        // A custom range opens on itself; otherwise the picker starts on this month, not on the
+        // preset on screen ("This year" opened with the whole year selected).
+        val today = remember { now().date }
+        AnalyticsDateRangeDialog(
+            initialStart = uiState.customRange?.start ?: LocalDate(today.year, today.month, 1),
+            initialEnd = uiState.customRange?.end ?: today,
+            onPick = { start, end ->
+                pickingDates = false
+                onPickCustom(start, end)
+            },
+            onDismiss = { pickingDates = false },
+        )
+    }
     Box(modifier) {
         Row(
             modifier =
@@ -587,6 +650,13 @@ private fun DayRangePill(
                     },
                 )
             }
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.custom_range), style = typo().labelSmall) },
+                onClick = {
+                    expanded = false
+                    pickingDates = true
+                },
+            )
         }
     }
 }
@@ -670,7 +740,7 @@ private fun EmptyPeriodHeader(
             // need to know is that THIS period is empty and the arrows will take them elsewhere.
             text =
                 stringResource(
-                    if (uiState.periodOffset == 0) {
+                    if (uiState.periodOffset == 0 && uiState.customRange == null) {
                         Res.string.no_data_analytics
                     } else {
                         Res.string.analytics_no_data_period
@@ -889,11 +959,16 @@ private fun PeriodNavigator(
         ) {
             StepArrow(SimpIcons.ArrowBackIosNew, enabled = true) { onStep(-1) }
             CompositionLocalProvider(LocalLayoutDirection provides readingDirection) {
+                // Weighted without filling, so the two arrows are measured first and keep their size: a
+                // long custom range at a large font wraps to two lines between them instead of
+                // squeezing the forward arrow to nothing.
                 Text(
                     text = if (start != null && end != null) formatPeriodSpan(start, end) else "",
                     style = typo().bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
             StepArrow(SimpIcons.ArrowForwardIos, enabled = uiState.canStepForward) { onStep(1) }
@@ -1006,6 +1081,17 @@ private fun QuickFactsSection(
                 "${stats.distinctArtists}",
                 percentDelta(stats.distinctArtists.toLong(), prev?.distinctArtists?.toLong()),
             ),
+            // Sessions: a break over 30 minutes starts a new one; see listeningSessions.
+            Triple(
+                stringResource(Res.string.analytics_sessions),
+                "${stats.sessions}",
+                percentDelta(stats.sessions.toLong(), prev?.sessions?.toLong()),
+            ),
+            Triple(
+                stringResource(Res.string.analytics_longest_session),
+                stats.longestSessionDay?.let { "${formatListeningTime(stats.longestSessionSeconds)} · ${formatChartDayShort(it)}" } ?: "—",
+                null,
+            ),
         )
     Column {
         SectionHeader(stringResource(Res.string.analytics_quick_facts), gutter)
@@ -1115,10 +1201,98 @@ private fun DecadeSection(
     }
 }
 
+/**
+ * The genres of the period, under the decades: the same bars, from the genre chips YouTube puts
+ * above each song's radio. Two notes below: the share of plays a genre could be given, and how many
+ * songs are still being looked up while the screen is open.
+ */
+@Composable
+private fun GenreSection(
+    uiState: AnalyticsUiState,
+    gutter: Dp,
+) {
+    val genres = uiState.genres.data ?: return
+    val stats = uiState.stats.data ?: return
+    if (stats.isEmpty) return
+    if (genres.rows.isEmpty() && uiState.genreLookupRemaining == 0) return
+    Column {
+        SectionHeader(stringResource(Res.string.analytics_top_genres), gutter)
+        Spacer(Modifier.height(16.dp))
+        GenreChart(
+            stats = genres,
+            lookingUp = uiState.genreLookupRemaining,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+        )
+    }
+}
+
+@Composable
+private fun ListeningCalendarSection(
+    uiState: AnalyticsUiState,
+    gutter: Dp,
+) {
+    val year = uiState.listeningYear.data ?: return
+    val today = remember { now().date }
+    var selected by remember(year.year) { mutableStateOf<LocalDate?>(null) }
+    val plays = stringResource(Res.string.lower_plays)
+    Column {
+        SectionHeader(
+            title = stringResource(Res.string.analytics_listening_calendar),
+            gutter = gutter,
+            trailing = stringResource(Res.string.analytics_calendar_summary, "${year.plays}", "${year.activeDays}"),
+        )
+        Spacer(Modifier.height(12.dp))
+        ListeningCalendarGrid(
+            year = year,
+            today = today,
+            selected = selected,
+            onSelect = { selected = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text =
+                    selected?.let { day -> "${year.playsByDay[day] ?: 0} $plays · ${formatChartDay(day)}" }
+                        ?: stringResource(Res.string.analytics_calendar_hint),
+                style = typo().bodySmall,
+                color = if (selected != null) Color.White else Color.Unspecified,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            ListeningCalendarLegend()
+        }
+    }
+}
+
+@Composable
+private fun MilestonesSection(
+    uiState: AnalyticsUiState,
+    gutter: Dp,
+) {
+    val year = uiState.listeningYear.data ?: return
+    Column {
+        SectionHeader(stringResource(Res.string.analytics_milestones, "${year.year}"), gutter)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            year.milestones.forEach { milestone ->
+                MilestoneCard(milestone, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionHeader(
     title: String,
     gutter: androidx.compose.ui.unit.Dp,
+    trailing: String? = null,
     onMore: (() -> Unit)? = null,
 ) {
     Row(
@@ -1131,6 +1305,7 @@ private fun SectionHeader(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+        if (trailing != null) Text(trailing, style = typo().bodySmall, maxLines = 1)
         if (onMore != null) {
             SectionHeaderButton(text = stringResource(Res.string.more), onClick = onMore)
         }
@@ -1191,7 +1366,7 @@ private fun TopArtistsSection(
                 LibraryDynamicPlaylistDestination(
                     // The period on screen, not the latest one: the playlist opens its own view
                     // model, which would otherwise start from the present.
-                    type = LibraryDynamicPlaylistType.TopArtists(uiState.periodStart, uiState.periodEnd, uiState.dayRange).toStringParams(),
+                    type = LibraryDynamicPlaylistType.TopArtists(uiState.periodStart, uiState.periodEnd, uiState.dayRange.takeIf { uiState.customRange == null }).toStringParams(),
                 ),
             )
         }
@@ -1228,7 +1403,7 @@ private fun TopAlbumsSection(
                 LibraryDynamicPlaylistDestination(
                     // The period on screen, not the latest one: the playlist opens its own view
                     // model, which would otherwise start from the present.
-                    type = LibraryDynamicPlaylistType.TopAlbums(uiState.periodStart, uiState.periodEnd, uiState.dayRange).toStringParams(),
+                    type = LibraryDynamicPlaylistType.TopAlbums(uiState.periodStart, uiState.periodEnd, uiState.dayRange.takeIf { uiState.customRange == null }).toStringParams(),
                 ),
             )
         }
@@ -1268,7 +1443,7 @@ private fun TopTracksSection(
                 LibraryDynamicPlaylistDestination(
                     // The period on screen, not the latest one: the playlist opens its own view
                     // model, which would otherwise start from the present.
-                    type = LibraryDynamicPlaylistType.TopTracks(uiState.periodStart, uiState.periodEnd, uiState.dayRange).toStringParams(),
+                    type = LibraryDynamicPlaylistType.TopTracks(uiState.periodStart, uiState.periodEnd, uiState.dayRange.takeIf { uiState.customRange == null }).toStringParams(),
                 ),
             )
         }
@@ -1333,7 +1508,13 @@ private fun DateRangeSection(
                             when (bucket) {
                                 is AnalyticsUiState.ChartType.Day -> formatChartDay(bucket.day)
                                 is AnalyticsUiState.ChartType.Week -> formatChartWeek(bucket.start, bucket.end)
-                                is AnalyticsUiState.ChartType.Month -> formatChartMonth(bucket.month, bucket.year)
+                                // A custom range cuts its first and last month: those bars name their own days.
+                                is AnalyticsUiState.ChartType.Month -> {
+                                    val (from, to) = bucket.inclusiveDays()
+                                    val wholeMonth =
+                                        from.day == 1 && to.plus(DatePeriod(days = 1)).month != to.month
+                                    if (wholeMonth) formatChartMonth(bucket.month, bucket.year) else formatChartWeek(from, to)
+                                }
                             },
                         style = typo().bodySmall,
                         maxLines = 1,
