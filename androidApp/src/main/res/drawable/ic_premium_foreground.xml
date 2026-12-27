@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M32.906,54.0a21.094,21.094 0,1 0,42.188,0a21.094,21.094 0,1 0,-42.188,0" android:strokeColor="#FFFFFF" android:strokeWidth="3.094" android:fillColor="#00000000"/>
-    <path android:pathData="M45.281,50.906L45.281,57.516" android:strokeColor="#FFFFFF" android:strokeWidth="3.938" android:strokeLineCap="round" android:fillColor="#00000000"/>
-    <path android:pathData="M51.75,44.578L51.75,63.844" android:strokeColor="#FFFFFF" android:strokeWidth="3.938" android:strokeLineCap="round" android:fillColor="#00000000"/>
-    <path android:pathData="M58.219,48.094L58.219,60.328" android:strokeColor="#FFFFFF" android:strokeWidth="3.938" android:strokeLineCap="round" android:fillColor="#00000000"/>
-    <path android:pathData="M64.688,52.312L64.688,56.109" android:strokeColor="#FFFFFF" android:strokeWidth="3.938" android:strokeLineCap="round" android:fillColor="#00000000"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillType="evenOdd" android:pathData="M32.400,54.000a21.600,21.600 0,1 0,43.200 0a21.600,21.600 0,1 0,-43.200 0zM43.218,44.387A1.406,1.406 0,0 0,41.062,45.577L41.062,62.423A1.406,1.406 0,0 0,43.218,63.613L56.608,55.190A1.406,1.406 0,0 0,56.608,52.810zM58.528,49.753A1.097,1.097 0,0 1,60.722,49.753L60.722,58.106A1.097,1.097 0,0 1,58.528,58.106zM62.409,46.378A1.097,1.097 0,0 1,64.603,46.378L64.603,61.481A1.097,1.097 0,0 1,62.409,61.481zM66.305,49.753A1.097,1.097 0,0 1,68.498,49.753L68.498,58.106A1.097,1.097 0,0 1,66.305,58.106z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="54" android:startY="32.4" android:endX="54" android:endY="75.6"
+                android:startColor="#5AFF5A" android:endColor="#00E640"/>
+        </aapt:attr>
+    </path>
 </vector>

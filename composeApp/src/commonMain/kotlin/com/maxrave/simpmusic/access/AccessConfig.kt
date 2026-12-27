@@ -17,8 +17,11 @@ object AccessConfig {
     /** Enlace de donación si el servidor no responde. El real se cambia desde el panel. */
     const val DEFAULT_DONATION_URL = "https://www.buymeacoffee.com/maxrave"
 
-    const val APP_TITLE = "PremiumMusic"
+    const val APP_TITLE = "SpotMusic"
 
-    /** Servicio en la tabla app_releases del panel (aviso de nueva versión). */
+    /**
+     * Servicio en la tabla app_releases del panel (aviso de nueva versión). Sigue siendo el de
+     * antes del cambio de nombre: es el de los códigos y el de las apps ya instaladas.
+     */
     const val UPDATE_SERVICE = "premiummusic"
 }

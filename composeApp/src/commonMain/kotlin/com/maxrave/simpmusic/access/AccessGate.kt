@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.simpmusic.extras.HistoryDefaultsNotice
 import com.maxrave.simpmusic.expect.openUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,6 +127,7 @@ fun AccessGate(
                 Box(Modifier.fillMaxSize()) {
                     content()
                     if (s.kind == "demo") DemoBadge(controller, s)
+                    HistoryDefaultsNotice()
                     AppUpdatePrompt()
                 }
             }

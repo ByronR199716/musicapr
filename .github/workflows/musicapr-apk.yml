@@ -1,4 +1,4 @@
-name: Compilar APK (PremiumMusic)
+name: Compilar APK (SpotMusic)
 
 # Se ejecuta al subir cambios a la rama principal, o a mano desde la pestaña "Actions".
 on:
@@ -61,6 +61,7 @@ jobs:
           ./gradlew exportLibraryDefinitions
           ./build_and_sign_apk.sh --release --foss
           mkdir -p salida
+          # El archivo se sigue llamando PremiumMusic-*: los enlaces fijos de los clientes y del panel lo usan.
           for f in androidApp/build/outputs/apk/release/SimpMusic-foss-*.apk; do
             cp "$f" "salida/PremiumMusic-$(basename "$f" | sed 's/^SimpMusic-foss-//')"
           done
@@ -77,7 +78,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: PremiumMusic 2.9.${{ github.run_number }}
+          name: SpotMusic 2.9.${{ github.run_number }}
           body: "APK compilado automáticamente. Para la mayoría de teléfonos usa el archivo que termina en universal-release.apk. Número de versión para el panel: ${{ github.run_number }} + 100."
           files: salida/*.apk
 
@@ -88,7 +89,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: prueba-${{ github.run_number }}
-          name: PremiumMusic PRUEBA 2.9.${{ github.run_number }}
+          name: SpotMusic PRUEBA 2.9.${{ github.run_number }}
           body: "APK de PRUEBA (rama prueba). No es para clientes. Instala el que termina en universal-release.apk."
           prerelease: true
           make_latest: false
