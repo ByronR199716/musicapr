@@ -74,6 +74,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -480,15 +481,21 @@ fun HomeScreen(
             }
         }
 
-    LaunchedEffect(key1 = shouldStartPaginate.value) {
-        Logger.d("HomeScreen", "shouldStartPaginate: ${shouldStartPaginate.value}")
-        Logger.d("HomeScreen", "homeListState: $homeListState")
-        Logger.d("HomeScreen", "Continuation: $continuation")
+    // Musica Pr: también con el estado y la página. Con pocas filas ya se está al final desde el principio,
+    // así que "llegar al final" no vuelve a cambiar y la lista se quedaba corta.
+    LaunchedEffect(shouldStartPaginate.value, homeListState, continuation) {
         if (shouldStartPaginate.value && homeListState == ListState.IDLE) {
-            viewModel.getContinueHomeItem(
-                continuation,
-            )
+            // Las filas recién llegadas tardan unos cuadros en dibujarse; antes de eso la lista todavía
+            // dice que está al final y se pedirían todas las páginas de golpe.
+            repeat(3) { withFrameNanos { } }
+            if (shouldStartPaginate.value) viewModel.getContinueHomeItem(continuation)
         }
+    }
+
+    // Musica Pr: el Inicio guardado solo se cambia por el nuevo si nadie lo está usando (HomeCache).
+    LaunchedEffect(Unit) {
+        viewModel.onHomeShown(atTop)
+        snapshotFlow { atTop && !userStarted }.collect { viewModel.setHomeUntouched(it) }
     }
 
 //    if (shouldShowGetDataSyncIdBottomSheet) {

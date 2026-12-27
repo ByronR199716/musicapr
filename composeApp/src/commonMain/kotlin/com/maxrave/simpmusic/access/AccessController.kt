@@ -28,8 +28,9 @@ sealed interface AccessState {
  * Decide si la app puede abrirse.
  *
  * - Con un acceso guardado y validado hace menos de `revalidate_hours`, abre sin usar internet.
- * - Si toca revalidar y no hay internet, deja usar la app hasta `offline_grace_hours`
- *   desde la última validación, siempre que el acceso no haya vencido.
+ * - Si toca revalidar, abre de una vez y pregunta al servidor mientras la app ya se usa; si el
+ *   servidor lo rechaza, se bloquea en ese momento. Sin internet se puede usar hasta
+ *   `offline_grace_hours` desde la última validación, siempre que el acceso no haya vencido.
  * - Si el reloj del teléfono se atrasa a propósito, exige validar en línea.
  */
 class AccessController(
@@ -139,6 +140,10 @@ class AccessController(
                 return@withLock
             }
 
+            // Toca revalidar pero sigue vigente: no se hace esperar al usuario por la respuesta.
+            val withinGrace = !clockMovedBack && t - s.validatedAt < s.graceHours * HOUR_MS
+            if (withinGrace && !expired && _state.value !is AccessState.Unlocked) unlock(s)
+
             try {
                 val r =
                     if (s.kind == "demo") {
@@ -148,7 +153,6 @@ class AccessController(
                     }
                 applyResult(s.kind, s.code, r)
             } catch (e: AccessUnavailableException) {
-                val withinGrace = !clockMovedBack && t - s.validatedAt < s.graceHours * HOUR_MS
                 when {
                     expired -> {
                         _state.value =

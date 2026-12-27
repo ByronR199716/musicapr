@@ -1,11 +1,8 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
-import com.maxrave.common.SELECTED_LANGUAGE
-import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.blocked.withoutBlocked
-import com.maxrave.domain.data.model.home.HomeDataCombine
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
@@ -15,6 +12,7 @@ import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.extras.HomeCache
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,10 +20,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -61,6 +61,26 @@ class HomeViewModel(
     val accountInfo: StateFlow<Pair<String?, String?>?> = _accountInfo
 
     private var homeJob: Job? = null
+    private var chartJob: Job? = null
+    private var continueJob: Job? = null
+
+    // Musica Pr: el Inicio nuevo que llegó mientras el usuario ya usaba el guardado (HomeCache).
+    private var pendingHome: HomePage? = null
+    private var showingSaved = false
+    private var homeUntouched = true
+
+    private class HomePage(
+        val items: List<HomeItem>,
+        val background: String?,
+    )
+
+    /** Todo lo que cambia el Inicio: si algo de esto cambia, se vuelve a pedir. */
+    private data class HomeSource(
+        val location: String,
+        val language: String,
+        val cookie: String,
+        val params: String?,
+    )
 
     val showSnackBarErrorState = MutableSharedFlow<String>()
 
@@ -72,8 +92,6 @@ class HomeViewModel(
 
     val loading = MutableStateFlow<Boolean>(true)
     val loadingChart = MutableStateFlow<Boolean>(true)
-    private var regionCode: String = ""
-    private var language: String = ""
 
     private val _songEntity: MutableStateFlow<SongEntity?> = MutableStateFlow(null)
     val songEntity: StateFlow<SongEntity?> = _songEntity
@@ -113,7 +131,6 @@ class HomeViewModel(
         ) {
             _showLogInAlert.update { true }
         }
-        homeJob = Job()
         viewModelScope.launch {
             dataStoreManager.getString(NetworkPrefs.OFFLINE_ONLY).map { it == TRUE }.distinctUntilChanged().collect { on ->
                 val wasOn = _offlineOnly.value
@@ -133,78 +150,86 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
-            regionCodeChart.value = dataStoreManager.chartKey.first()
-            exploreChart(regionCodeChart.value ?: "ZZ")
-            language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
-                ?: SUPPORTED_LANGUAGE.codes.first()
-            //  refresh when region change
-            val job1 =
-                launch {
-                    dataStoreManager.location.distinctUntilChanged().collect {
-                        regionCode = it
-                        getHomeItemList(params.value)
+            // Musica Pr: una sola petición por cambio. Antes había cinco avisos por separado y al abrir la
+            // app cada uno pedía el Inicio completo, cancelando el anterior.
+            launch {
+                var last: HomeSource? = null
+                combine(
+                    dataStoreManager.location,
+                    dataStoreManager.language,
+                    dataStoreManager.cookie,
+                    params,
+                ) { location, language, cookie, params ->
+                    HomeSource(location, language, cookie, params)
+                }.distinctUntilChanged().collectLatest { source ->
+                    val before = last
+                    if (before != null && before.copy(params = source.params) != source) {
+                        // Cuenta, región o idioma nuevos con la app abierta: `core` los aplica por su lado.
+                        loading.value = true
+                        delay(1000)
                     }
+                    last = source
+                    if (before?.cookie != source.cookie) emitAccountInfo()
+                    if (before == null && source.params == null) showSavedHome()
+                    getHomeItemList(source.params, keepShown = before == null && showingSaved)
                 }
-            //  refresh when language change
-            val job2 =
-                launch {
-                    dataStoreManager.language.distinctUntilChanged().collect {
-                        language = it
-                        getHomeItemList(params.value)
-                    }
-                }
-            val job3 =
-                launch {
-                    dataStoreManager.cookie.distinctUntilChanged().collect {
-                        getHomeItemList(params.value)
-                        _accountInfo.emit(
-                            Pair(
-                                dataStoreManager.getString("AccountName").first(),
-                                dataStoreManager.getString("AccountThumbUrl").first(),
-                            ),
-                        )
-                    }
-                }
-            val job4 =
-                launch {
-                    params.collectLatest {
-                        getHomeItemList(it)
-                    }
-                }
-            val job5 =
-                launch {
-                    dataStoreManager
-                        .cookie
-                        .distinctUntilChanged()
-                        .collectLatest {
-                            if (it.isNotEmpty()) {
-                                Logger.w(tag, "Cookie changed, refreshing home")
-                                loading.value = true
-                                delay(1000) // To wait for the cookie to be saved properly
-                                getHomeItemList(params.value)
-                            }
-                        }
-                }
-            val job6 =
-                launch {
-                    homeItemList.collectLatest { list ->
-                        _mainHomeThumbnail.value =
-                            list
-                                .firstOrNull()
-                                ?.contents
-                                ?.firstOrNull()
-                                ?.thumbnails
-                                ?.lastOrNull()
-                                ?.url
-                    }
-                }
-            job1.join()
-            job2.join()
-            job3.join()
-            job4.join()
-            job5.join()
-            job6.join()
+            }
+            homeItemList.collectLatest { list ->
+                _mainHomeThumbnail.value =
+                    list
+                        .firstOrNull()
+                        ?.contents
+                        ?.firstOrNull()
+                        ?.thumbnails
+                        ?.lastOrNull()
+                        ?.url
+            }
         }
+    }
+
+    private suspend fun emitAccountInfo() {
+        _accountInfo.emit(
+            Pair(
+                dataStoreManager.getString("AccountName").first(),
+                dataStoreManager.getString("AccountThumbUrl").first(),
+            ),
+        )
+    }
+
+    /** De quién es el Inicio guardado. Solo se guarda este resumen, nunca la cookie. */
+    private suspend fun homeOwner(): String {
+        val account = dataStoreManager.cookie.first() + "|" + dataStoreManager.pageId.first() + "|" + dataStoreManager.authUser.first()
+        return "${account.hashCode()}|${account.length}|${dataStoreManager.location.first()}|${dataStoreManager.language.first()}"
+    }
+
+    private suspend fun showSavedHome() {
+        val saved = HomeCache.read(homeOwner()) ?: return
+        val items = saved.shelves.withoutBlocked(blockedContentRepository.blocked.first())
+        if (items.isEmpty()) return
+        showingSaved = true
+        _homeItemList.value = items
+        _homeBackground.value = saved.background
+        loading.value = false
+    }
+
+    /**
+     * La pantalla avisa si sigue arriba del todo y sin que nadie la haya tocado: solo así se cambia el
+     * Inicio guardado por el nuevo delante del usuario.
+     */
+    fun setHomeUntouched(untouched: Boolean) {
+        homeUntouched = untouched
+    }
+
+    /** El Inicio vuelve a mostrarse: buen momento para poner el nuevo que estaba esperando. */
+    fun onHomeShown(atTop: Boolean) {
+        if (atTop) pendingHome?.let { showHome(it) }
+    }
+
+    private fun showHome(page: HomePage) {
+        pendingHome = null
+        showingSaved = false
+        _homeItemList.value = page.items.distinct()
+        _homeBackground.value = page.background
     }
 
     fun doneShowLogInAlert(neverShowAgain: Boolean = false) {
@@ -216,109 +241,80 @@ class HomeViewModel(
         }
     }
 
-    fun getHomeItemList(params: String? = null) {
-        loading.value = true
-        _homeListState.value = ListState.LOADING
-        language =
-            runBlocking {
-                dataStoreManager.getString(SELECTED_LANGUAGE).first()
-                    ?: SUPPORTED_LANGUAGE.codes.first()
-            }
-        regionCode = runBlocking { dataStoreManager.location.first() }
+    /**
+     * [keepShown] deja en pantalla el Inicio guardado mientras llega el nuevo, en vez del esqueleto gris.
+     * Musica Pr: el Inicio se muestra apenas llega; géneros, rankings y estrenos entran cada uno por su
+     * cuenta. Antes se esperaba a los cuatro, y el más lento retrasaba todo.
+     */
+    fun getHomeItemList(
+        params: String? = null,
+        keepShown: Boolean = false,
+    ) {
         homeJob?.cancel()
+        continueJob?.cancel()
+        pendingHome = null
+        if (!keepShown) {
+            showingSaved = false
+            loading.value = true
+        }
+        _homeListState.value = ListState.LOADING
         homeJob =
             viewModelScope.launch {
-                combine(
-                    homeRepository.getHomeData(
-                        params,
-                        getString(Res.string.view_count),
-                        getString(Res.string.song),
-                    ),
-                    homeRepository.getMoodAndMomentsData(),
-                    homeRepository.getChartData(dataStoreManager.chartKey.first()),
-                    homeRepository.getNewRelease(
-                        getString(Res.string.new_release),
-                        getString(Res.string.music_video),
-                    ),
-                ) { home, exploreMood, exploreChart, newRelease ->
-                    HomeDataCombine(home, exploreMood, exploreChart, newRelease)
-                }.collect { result ->
-                    val home = result.home
-                    Logger.d("home size", "${home.data?.second?.size}")
-                    val exploreMoodItem = result.mood
-                    val chart = result.chart
-                    val newRelease = result.newRelease
-                    when (home) {
-                        is Resource.Success -> {
-                            _continuation.value = home.data?.first
-                            _homeItemList.value = home.data?.second ?: listOf()
-                            _homeBackground.value = home.data?.third
-                        }
-
-                        else -> {
-                            _continuation.value = null
-                            _homeItemList.value = listOf()
-                        }
-                    }
-                    if (continuation.value.isNullOrEmpty()) {
-                        _homeListState.value = ListState.PAGINATION_EXHAUST
-                    } else {
-                        _homeListState.value = ListState.IDLE
-                    }
-                    when (chart) {
-                        is Resource.Success -> {
-                            _chart.value = chart.data
-                        }
-
-                        else -> {
-                            _chart.value = null
-                        }
-                    }
-                    when (newRelease) {
-                        is Resource.Success -> {
-                            _newRelease.value = newRelease.data ?: arrayListOf()
-                        }
-
-                        else -> {
-                            _newRelease.value = arrayListOf()
-                        }
-                    }
-                    when (exploreMoodItem) {
-                        is Resource.Success -> {
-                            _exploreMoodItem.value = exploreMoodItem.data
-                        }
-
-                        else -> {
-                            _exploreMoodItem.value = null
-                        }
-                    }
-                    regionCodeChart.value = dataStoreManager.chartKey.first()
-                    Logger.d("HomeViewModel", "getHomeItemList: $result")
-                    dataStoreManager.cookie.first().let {
-                        if (it != "") {
-                            _accountInfo.emit(
-                                Pair(
-                                    dataStoreManager.getString("AccountName").first(),
-                                    dataStoreManager.getString("AccountThumbUrl").first(),
-                                ),
-                            )
-                        }
-                    }
-                    when {
-                        home is Resource.Error -> home.message
-                        exploreMoodItem is Resource.Error -> exploreMoodItem.message
-                        chart is Resource.Error -> chart.message
-                        else -> null
-                    }?.let {
-                        showSnackBarErrorState.emit(it)
-                        Logger.w("Error", "getHomeItemList: ${home.message}")
-                        Logger.w("Error", "getHomeItemList: ${exploreMoodItem.message}")
-                        Logger.w("Error", "getHomeItemList: ${chart.message}")
-                    }
-                    loading.value = false
+                launch {
+                    homeRepository
+                        .getMoodAndMomentsData()
+                        .catch { Logger.w(tag, "Moods: ${it.message}") }
+                        .collect { _exploreMoodItem.value = (it as? Resource.Success)?.data }
                 }
+                launch {
+                    homeRepository
+                        .getNewRelease(
+                            getString(Res.string.new_release),
+                            getString(Res.string.music_video),
+                        ).catch { Logger.w(tag, "New releases: ${it.message}") }
+                        .collect { _newRelease.value = (it as? Resource.Success)?.data ?: listOf() }
+                }
+                launch { exploreChart(dataStoreManager.chartKey.first()) }
+
+                val owner = homeOwner()
+                var home = requestHome(params)
+                if (home !is Resource.Success) {
+                    delay(RETRY_DELAY_MS)
+                    home = requestHome(params)
+                }
+                val data = home.data
+                if (home is Resource.Success && data != null) {
+                    val page = HomePage(data.second, data.third)
+                    if (showingSaved && !homeUntouched) pendingHome = page else showHome(page)
+                    _continuation.value = data.first
+                    if (params == null && page.items.isNotEmpty()) {
+                        launch { HomeCache.write(owner, page.items, page.background) }
+                    }
+                } else {
+                    Logger.w(tag, "getHomeItemList: ${home.message}")
+                    _continuation.value = null
+                    // Sin internet se muestra el aviso de siempre, salvo que ya esté usando el guardado.
+                    if (!showingSaved || homeUntouched) {
+                        showingSaved = false
+                        _homeItemList.value = listOf()
+                    }
+                }
+                _homeListState.value =
+                    if (continuation.value.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
+                loading.value = false
+                if (dataStoreManager.cookie.first().isNotEmpty()) emitAccountInfo()
+                if (home is Resource.Error) home.message?.let { showSnackBarErrorState.emit(it) }
             }
     }
+
+    private suspend fun requestHome(params: String?): Resource<Triple<String?, List<HomeItem>, String?>> =
+        homeRepository
+            .getHomeData(
+                params,
+                getString(Res.string.view_count),
+                getString(Res.string.song),
+            ).catch { emit(Resource.Error(it.message.toString())) }
+            .firstOrNull() ?: Resource.Error("Home could not be read")
 
     /** A shelf's "Play all": YouTube's own finite queue of that shelf's songs. */
     fun playAll(item: HomeItem) {
@@ -326,64 +322,64 @@ class HomeViewModel(
     }
 
     fun getContinueHomeItem(continuation: String?) {
-        viewModelScope.launch {
-            if (continuation.isNullOrEmpty()) {
-                _homeListState.value = ListState.PAGINATION_EXHAUST
-                return@launch
-            } else {
-                log("Get more home item with continuation: $continuation")
-                _homeListState.value = ListState.PAGINATING
-                homeRepository
-                    .getHomeDataContinue(
-                        continuation,
-                        getString(Res.string.view_count),
-                        getString(Res.string.song),
-                    ).collect { home ->
-                        when (home) {
-                            is Resource.Success -> {
-                                _continuation.value = home.data?.first
-                                val newItems = home.data?.second ?: listOf()
-                                _homeItemList.update { it + newItems }
-                                if (home.data?.first.isNullOrEmpty()) {
-                                    _homeListState.value = ListState.PAGINATION_EXHAUST
-                                } else {
-                                    _homeListState.value = ListState.IDLE
-                                }
-                            }
-
-                            is Resource.Error -> {
-                                _continuation.value = null
-                                Logger.w(tag, "getContinueHomeItem: ${home.message}")
-                                showSnackBarErrorState.emit(home.message ?: "Unknown error")
-                                _homeListState.value = ListState.PAGINATION_EXHAUST
-                            }
-                        }
-                    }
-            }
+        if (_homeListState.value != ListState.IDLE) return
+        if (continuation.isNullOrEmpty()) {
+            _homeListState.value = ListState.PAGINATION_EXHAUST
+            return
         }
+        log("Get more home item with continuation: $continuation")
+        _homeListState.value = ListState.PAGINATING
+        continueJob =
+            viewModelScope.launch {
+                var home = requestMoreHome(continuation)
+                // Musica Pr: con mala señal se insiste dos veces antes de dar la lista por terminada.
+                for (attempt in 1..2) {
+                    if (home is Resource.Success) break
+                    delay(RETRY_DELAY_MS * attempt)
+                    home = requestMoreHome(continuation)
+                }
+                val data = home.data
+                if (home is Resource.Success && data != null) {
+                    // Las filas nuevas siguen a las que están en pantalla: ya no se cambian por las otras.
+                    pendingHome = null
+                    // distinct: dos filas idénticas tendrían la misma clave en la lista y la app se cerraría.
+                    _homeItemList.update { (it + data.second).distinct() }
+                    val next = data.first?.takeIf { it.isNotEmpty() && it != continuation }
+                    _continuation.value = next
+                    _homeListState.value = if (next == null) ListState.PAGINATION_EXHAUST else ListState.IDLE
+                } else {
+                    _continuation.value = null
+                    _homeListState.value = ListState.PAGINATION_EXHAUST
+                    Logger.w(tag, "getContinueHomeItem: ${home.message}")
+                    showSnackBarErrorState.emit(home.message ?: "Unknown error")
+                }
+            }
     }
 
-    fun exploreChart(region: String) {
-        viewModelScope.launch {
-            loadingChart.value = true
-            homeRepository
-                .getChartData(
-                    region,
-                ).collect { values ->
-                    regionCodeChart.value = region
-                    dataStoreManager.setChartKey(region)
-                    when (values) {
-                        is Resource.Success -> {
-                            _chart.value = values.data
-                        }
+    private suspend fun requestMoreHome(continuation: String): Resource<Pair<String?, List<HomeItem>>> =
+        homeRepository
+            .getHomeDataContinue(
+                continuation,
+                getString(Res.string.view_count),
+                getString(Res.string.song),
+            ).catch { emit(Resource.Error(it.message.toString())) }
+            .firstOrNull() ?: Resource.Error("Home could not be read")
 
-                        else -> {
-                            _chart.value = null
-                        }
-                    }
-                    loadingChart.value = false
-                }
-        }
+    fun exploreChart(region: String) {
+        chartJob?.cancel()
+        chartJob =
+            viewModelScope.launch {
+                loadingChart.value = true
+                regionCodeChart.value = region
+                val values =
+                    homeRepository
+                        .getChartData(region)
+                        .catch { Logger.w(tag, "Chart: ${it.message}") }
+                        .firstOrNull()
+                dataStoreManager.setChartKey(region)
+                _chart.value = (values as? Resource.Success)?.data
+                loadingChart.value = false
+            }
     }
 
     fun setParams(params: String?) {
@@ -396,6 +392,8 @@ class HomeViewModel(
     }
 
     companion object {
+        private const val RETRY_DELAY_MS = 1500L
+
         // Home params
         const val HOME_PARAMS_RELAX = "ggM8SgQIBxADSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
         const val HOME_PARAMS_SLEEP = "ggM8SgQIBxABSgQIBRADSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
