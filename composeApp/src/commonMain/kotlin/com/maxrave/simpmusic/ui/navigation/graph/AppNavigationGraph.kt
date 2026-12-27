@@ -1,8 +1,10 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -36,6 +38,9 @@ import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
 
+private const val SCREEN_FADE_MS = 150
+private const val SCREEN_SLIDE_MS = 200
+
 internal inline fun <reified T : Any> NavGraphBuilder.screen(
     crossinline content: @Composable (NavBackStackEntry) -> Unit,
 ) {
@@ -66,18 +71,15 @@ fun AppNavigationGraph(
     NavHost(
         navController,
         startDestination = startDestination,
-        enterTransition = {
-            fadeIn() + slideInHorizontally { -it }
-        },
-        exitTransition = {
-            fadeOut() + slideOutHorizontally { it }
-        },
-        popEnterTransition = {
-            fadeIn() + slideInHorizontally { -it }
-        },
-        popExitTransition = {
-            fadeOut() + slideOutHorizontally { it }
-        },
+        // Musica Pr: cambios cortos. Los de antes se deslizaban con un resorte lento, y el gesto de
+        // volver encogía la pantalla como si fuera una captura.
+        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+        popEnterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        popExitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+        // Con el gesto, la pantalla sigue al dedo a tamaño completo y deja ver la anterior.
+        predictivePopEnterTransition = { EnterTransition.None },
+        predictivePopExitTransition = { slideOutHorizontally(tween(SCREEN_SLIDE_MS, easing = LinearEasing)) { width -> width } },
     ) {
         // Bottom bar destinations
         screen<HomeDestination> {

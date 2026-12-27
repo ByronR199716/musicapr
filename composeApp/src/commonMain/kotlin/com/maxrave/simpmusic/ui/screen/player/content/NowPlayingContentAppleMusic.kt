@@ -755,7 +755,8 @@ private fun AppleMusicMainView(
                                             Modifier
                                                 .fillMaxWidth()
                                                 .titleMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                                                .focusable(),
+                                                .focusable()
+                                                .clickable { actions.onNavigateToAlbum() },
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
@@ -908,7 +909,8 @@ internal fun AppleMusicMainTitleRow(
                     Modifier
                         .fillMaxWidth()
                         .titleMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                        .focusable(),
+                        .focusable()
+                        .clickable { actions.onNavigateToAlbum() },
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -176,6 +176,8 @@ class NowPlayingContentActions(
     val onSliderChangeFinished: () -> Unit,
     val onToggleControls: () -> Unit,
     val onNavigateToArtist: () -> Unit,
+    // Musica Pr: tocar el título abre el álbum de la canción.
+    val onNavigateToAlbum: () -> Unit,
     val onOpenListenTogether: () -> Unit,
     val onAddToYouTubeLiked: () -> Unit,
     val onShowMoreSheet: () -> Unit,

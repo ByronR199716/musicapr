@@ -1711,7 +1711,8 @@ fun NowPlayingContentSpotify(
                                             ).titleMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
+                                            ).focusable()
+                                            .clickable { actions.onNavigateToAlbum() },
                                 )
                                 val artistRowState = rememberLazyListState()
                                 LazyRow(
@@ -1878,7 +1879,8 @@ internal fun NowPlayingTrackInfoRow(
                         .titleMarquee(
                             iterations = Int.MAX_VALUE,
                             animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+                        ).focusable()
+                        .clickable { actions.onNavigateToAlbum() },
             )
             Spacer(modifier = Modifier.height(3.dp))
             val artistRowState = rememberLazyListState()

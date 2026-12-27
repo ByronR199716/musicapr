@@ -730,7 +730,8 @@ internal fun ExpressiveTrackInfoRow(
                         .titleMarquee(
                             iterations = Int.MAX_VALUE,
                             animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+                        ).focusable()
+                        .clickable { actions.onNavigateToAlbum() },
             )
             Spacer(modifier = Modifier.height(3.dp))
             Row(

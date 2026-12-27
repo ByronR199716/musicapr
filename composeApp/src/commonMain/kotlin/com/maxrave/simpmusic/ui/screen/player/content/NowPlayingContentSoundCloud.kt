@@ -450,6 +450,7 @@ private fun NowPlayingSoundCloudLayout(
                         color = colors.onSurface,
                         maxLines = TITLE_MAX_LINES,
                         stripAlpha = stripAlpha,
+                        onClick = actions.onNavigateToAlbum,
                     )
                     SoundCloudLabel(
                         text = state.screenData.artistName,

@@ -25,6 +25,7 @@ import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.access.AccessPlaybackGuard
 import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.extras.StreamFallback
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
@@ -80,6 +81,8 @@ class SimpMusicApplication :
                 ),
             )
             loadKoinModules(viewModelModule)
+            // Musica Pr: segunda vía para las canciones que YouTube rechaza (contenido para niños).
+            StreamFallback.install(koin)
         }
         // Detiene la música si el acceso vence, aunque la app esté cerrada (la notificación sigue viva).
         AccessPlaybackGuard.start(get<MediaPlayerHandler>(), dataStoreManager)
