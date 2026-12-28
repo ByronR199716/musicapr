@@ -1,6 +1,7 @@
-name: Revisar SpotMusic PC (captura)
+name: Revisar SpotMusic PC (actualización)
 
-# Instala el último instalador de prueba en un Windows limpio, lo abre y deja una captura en el registro.
+# En un Windows limpio: abre la penúltima prueba y, sin cerrarla, instala la última encima, como lo haría
+# un cliente. Dice qué versión queda abierta y qué idioma quedó guardado.
 on:
   workflow_dispatch:
   push:
@@ -13,34 +14,33 @@ permissions:
 jobs:
   revisar:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         shell: pwsh
     steps:
-      - name: Instalar y abrir
+      - name: Actualizar con la app abierta
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          $tag = gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '[.[].tag_name|select(startswith("pc-prueba-"))][0]'
-          "Revisando $tag"
-          gh release download $tag -R ${{ github.repository }} -p '*.msi' -O setup.msi
-          $p = Start-Process msiexec -ArgumentList '/i', "`"$PWD\setup.msi`"", '/qn' -Wait -PassThru
-          if ($p.ExitCode) { throw "Instalador: $($p.ExitCode)" }
           $dir = "$env:LOCALAPPDATA\SpotMusic-Prueba"
-          $mpv = Get-ChildItem $dir -Recurse -Filter 'libmpv-2.dll' | Select-Object -First 1
-          "mpv: $($mpv.FullName)"
-          Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32", SetLastError=true, CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadLibraryEx(string f, System.IntPtr h, uint x);'
-          "mpv carga: $([W.K]::LoadLibraryEx($mpv.FullName, [IntPtr]::Zero, 8) -ne [IntPtr]::Zero)"
-          Start-Process "$dir\SpotMusic-Prueba.exe"
-          Start-Sleep 40
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $ms = New-Object System.IO.MemoryStream
-          $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
-          $s = [Convert]::ToBase64String($ms.ToArray())
-          for ($i = 0; $i -lt $s.Length; $i += 2000) { "IMG:" + $s.Substring($i, [Math]::Min(2000, $s.Length - $i)) }
-          Get-ChildItem ([Environment]::GetFolderPath('Desktop')), "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter '*SpotMusic*' | Select-Object FullName
-          Select-String -Path "$env:USERPROFILE\.simpmusic\logs\*.log" -Pattern ' E/' | Select-Object -First 20
+          $cfg = "$env:USERPROFILE\.simpmusic\settings.preferences_pb"
+          function Estado($n) {
+            $t = if (Test-Path $cfg) { [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($cfg)) } else { '' }
+            $idioma = if ($t -match 'selected_language[\s\S]{4,6}?([a-z]{2}-[A-Z]{2})') { $Matches[1] } else { 'sin elegir' }
+            $pais = if ($t -match 'location[\s\S]{4,6}?([A-Z]{2})') { $Matches[1] } else { 'sin elegir' }
+            $jar = (Get-ChildItem "$dir\app" -Filter 'desktopApp-*.jar' -ErrorAction SilentlyContinue).Name -join ','
+            "[$n] idioma=$idioma pais=$pais instalado=$jar"
+            Get-Process SpotMusic-Prueba -ErrorAction SilentlyContinue | ForEach-Object { "    proceso $($_.Id) desde $($_.StartTime)" }
+          }
+          $tags = gh api "repos/$env:REPO/releases?per_page=60" --jq '[.[].tag_name|select(startswith("pc-prueba-"))]|sort_by(split("-")[2]|tonumber)|reverse|.[0:2]|.[]'
+          "Última: $($tags[0])  Anterior: $($tags[1])"
+          foreach ($i in 0, 1) { gh release download $tags[$i] -R $env:REPO -p '*.msi' -O "v$i.msi" }
+          $p = Start-Process msiexec '/i', "$PWD\v1.msi", '/qn' -Wait -PassThru; "anterior: $($p.ExitCode)"
+          Start-Process "$dir\SpotMusic-Prueba.exe"; Start-Sleep 35; Estado 'anterior abierta'
+          $p = Start-Process msiexec '/i', "$PWD\v0.msi", '/qn', '/norestart', '/l*v', 'm.log' -Wait -PassThru; "actualizar con la app abierta: $($p.ExitCode)"
+          Estado 'tras instalar'
+          Start-Process "$dir\SpotMusic-Prueba.exe"; Start-Sleep 30; Estado 'al abrirla de nuevo'
+          Get-Process SpotMusic-Prueba -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5
+          Start-Process "$dir\SpotMusic-Prueba.exe"; Start-Sleep 35; Estado 'cerrada del todo y abierta'
