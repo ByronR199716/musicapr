@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          $dir = "$env:LOCALAPPDATA\SpotMusic"
+          $dir = "$env:LOCALAPPDATA\Programs\SpotMusic"
           function Vivos($n) { $v = @(Get-Process SpotMusic -ErrorAction SilentlyContinue); "[$n] procesos: $(($v.Id) -join ',')  jar: $((Get-ChildItem $dir/app -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 3).Name -join ',')" }
           function Foto($n) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
