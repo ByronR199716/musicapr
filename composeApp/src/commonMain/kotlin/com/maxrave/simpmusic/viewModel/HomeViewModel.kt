@@ -1,12 +1,12 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
-import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.blocked.withoutBlocked
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
+import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.PlaylistType
@@ -17,7 +17,6 @@ import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.REPLAY_MIX_PLAYLIST_ID
 import com.maxrave.domain.utils.Resource
-import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.extras.HomeCache
@@ -38,6 +37,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.atTime
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.home_most_played
@@ -157,6 +157,12 @@ class HomeViewModel(
                 }
             }
         }
+        // Musica Pr: mientras falten para llenar la cuadrícula, se revisa con cada canción que cambia.
+        viewModelScope.launch {
+            mediaPlayerHandler.nowPlayingState.map { it.songEntity?.videoId }.distinctUntilChanged().collect {
+                if (_mostPlayed.value.size < MOST_PLAYED_COUNT) loadMostPlayed()
+            }
+        }
         // A page arrives without what was blocked before it; this takes out what is blocked while it is up.
         viewModelScope.launch {
             blockedContentRepository.blocked.collect { blocked ->
@@ -253,8 +259,9 @@ class HomeViewModel(
         viewModelScope.launch {
             val blocked = blockedContentRepository.blocked.first()
             val recent = loadReplayMixSongs(analyticsRepository, songRepository)
+            // Con poco historial (una instalación nueva) cuenta también lo de hoy.
             val songs =
-                (if (recent.size < MOST_PLAYED_COUNT) recent + songRepository.getMostPlayedSongs().first() else recent)
+                (if (recent.size < MOST_PLAYED_COUNT) recent + playedToday() + songRepository.getMostPlayedSongs().first() else recent)
                     .distinctBy { it.videoId }
                     .filterNot { blocked.blocks(it.toTrack()) }
                     .take(MOST_PLAYED_COUNT)
@@ -263,21 +270,61 @@ class HomeViewModel(
         }
     }
 
-    /** Suenan en orden desde la que se tocó y, al terminar, siguen como radio (igual que Replay Mix). */
+    private suspend fun playedToday(): List<SongEntity> {
+        val today = now()
+        val ids =
+            analyticsRepository
+                .queryTopPlayedSongsInRange(today.date.atTime(0, 0), today)
+                .first()
+                .map { it.videoId }
+        return if (ids.isEmpty()) emptyList() else songRepository.getSongsByListVideoId(ids).first()
+    }
+
+    /**
+     * Suena la que se tocó y detrás canciones parecidas, en un orden distinto cada vez, como en Spotify.
+     * Las otras más escuchadas no entran, que son las que se repetían; solo se usan si YouTube no responde.
+     * Al acabarse sigue la radio de la última, que por el orden al azar tampoco es siempre la misma.
+     */
     fun playMostPlayed(song: SongEntity) {
-        val songs = _mostPlayed.value
+        val track = song.toTrack()
+        val others = _mostPlayed.value.filter { it.videoId != song.videoId }
         setQueueData(
             QueueData.Data(
-                listTracks = songs.toArrayListTrack(),
-                firstPlayedTrack = song.toTrack(),
+                listTracks = arrayListOf(track),
+                firstPlayedTrack = track,
                 playlistId = REPLAY_MIX_PLAYLIST_ID,
                 playlistName = getString(Res.string.home_most_played),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),
         )
-        loadMediaItem(song.toTrack(), Config.PLAYLIST_CLICK, songs.indexOf(song).coerceAtLeast(0))
+        mostPlayedJob?.cancel()
+        mostPlayedJob =
+            viewModelScope.launch {
+                mediaPlayerHandler.loadMediaItem(track, MOST_PLAYED_CLICK)
+                // En ese caso el reproductor la rechazó y avisó: no hay nada que poner detrás.
+                if (track.isExplicit && dataStoreManager.explicitContentEnabled.first() == FALSE) return@launch
+                val known = others.map { it.videoId }.toSet() + song.videoId
+                val radio =
+                    songRepository
+                        .getRelatedData(song.videoId)
+                        .catch { Logger.w(tag, "Most played radio: ${it.message}") }
+                        .firstOrNull()
+                        ?.data
+                        ?.first
+                        .orEmpty()
+                        .filter { it.videoId !in known }
+                        .distinctBy { it.videoId }
+                val next = radio.ifEmpty { others.map { it.toTrack() } }.shuffled()
+                // Mientras llegaba la radio se pudo haber puesto otra cosa.
+                val queue = mediaPlayerHandler.queueData.value?.data
+                if (queue?.playlistId == REPLAY_MIX_PLAYLIST_ID && queue.firstPlayedTrack == track && next.isNotEmpty()) {
+                    mediaPlayerHandler.loadMoreCatalog(next.toCollection(arrayListOf()))
+                }
+            }
     }
+
+    private var mostPlayedJob: Job? = null
 
     fun doneShowLogInAlert(neverShowAgain: Boolean = false) {
         viewModelScope.launch {
@@ -440,7 +487,10 @@ class HomeViewModel(
 
     companion object {
         private const val RETRY_DELAY_MS = 1500L
-        private const val MOST_PLAYED_COUNT = 8
+        private const val MOST_PLAYED_COUNT = 10
+
+        // Un tipo propio: con los de siempre el reproductor pone detrás la radio en su orden fijo.
+        private const val MOST_PLAYED_CLICK = "MOST_PLAYED_CLICK"
 
         // Home params
         const val HOME_PARAMS_RELAX = "ggM8SgQIBxADSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"

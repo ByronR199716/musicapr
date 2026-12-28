@@ -727,7 +727,9 @@ fun MiniPlayer(
                 // offers the full-screen lyrics button instead of swapping to the timestamps.
                 val artworkInteraction = remember { MutableInteractionSource() }
                 val isArtworkHovered by artworkInteraction.collectIsHoveredAsState()
-                val showScrubber = (isTrackHovered && !isArtworkHovered) || isSliding
+                // Musica Pr: los tiempos salen solo sobre la barra de avance. Antes bastaba pasar el mouse por
+                // encima del nombre para que desapareciera, justo cuando se lo iba a tocar.
+                val showScrubber = isTrackHovered || isSliding
                 // A Box, not a Column: the [artwork -> text] content is centred on the capsule's own
                 // vertical axis and the progress line hangs off the bottom edge. Stacking them in a
                 // Column instead centres the PAIR, which pushes the content above the axis by half
@@ -738,8 +740,7 @@ fun MiniPlayer(
                     modifier =
                         Modifier
                             .width(300.dp)
-                            .fillMaxHeight()
-                            .hoverable(trackInteraction),
+                            .fillMaxHeight(),
                 ) {
                     // Trim.Both + Alignment.Center: the app font carries most of its slack under
                     // the baseline, so glyphs ride low inside their own line box — the box was
@@ -994,7 +995,8 @@ fun MiniPlayer(
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .hoverable(trackInteraction),
                         onValueChange = {
                             isSliding = true
                             sliderValue = it * 100f

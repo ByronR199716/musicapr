@@ -39,7 +39,7 @@ import simpmusic.composeapp.generated.resources.home_most_played
 
 /**
  * Musica Pr: las canciones que más escucha el usuario, arriba del Inicio. Dos por fila en el teléfono y
- * cuatro en pantallas anchas. Tocar una la reproduce; mantenerla presionada abre su menú.
+ * cinco en pantallas anchas. Tocar una la reproduce; mantenerla presionada abre su menú.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -57,7 +57,7 @@ fun MostPlayedGrid(
             song = it,
         )
     }
-    val columns = if (getScreenSizeInfo().wDP >= 600) 4 else 2
+    val columns = if (getScreenSizeInfo().wDP >= 600) 5 else 2
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -68,7 +68,9 @@ fun MostPlayedGrid(
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
         )
-        songs.chunked(columns).forEach { row ->
+        // Sin filas a medias, salvo que haya menos de una.
+        val shown = if (songs.size > columns) songs.take(songs.size - songs.size % columns) else songs
+        shown.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { song ->
                     MostPlayedCard(
