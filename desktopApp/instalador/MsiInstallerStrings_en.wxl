@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lleva el nombre del archivo en inglés de jpackage para ocupar su lugar; el contenido es en español. -->
 <WixLocalization Culture="es-es" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
   <String Id="message.install.dir.exist">La carpeta [INSTALLDIR] ya existe. ¿Quieres instalar ahí de todas formas?</String>
   <String Id="MainFeatureTitle">Programa</String>
