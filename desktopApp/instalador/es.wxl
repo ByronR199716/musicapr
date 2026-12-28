@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="es-es" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
+  <String Id="message.install.dir.exist">La carpeta [INSTALLDIR] ya existe. ¿Quieres instalar ahí de todas formas?</String>
+  <String Id="MainFeatureTitle">Programa</String>
+  <String Id="DowngradeErrorMessage">Ya tienes instalada una versión más nueva de [ProductName].</String>
+  <String Id="DisallowUpgradeErrorMessage">Ya tienes instalada una versión anterior de [ProductName].</String>
+
+  <String Id="ShortcutPromptDlg_Title">Instalación de [ProductName]</String>
+  <String Id="ShortcutPromptDlgTitle">{\WixUI_Font_Title}Accesos directos</String>
+  <String Id="ShortcutPromptDlgBannerBitmap">WixUI_Bmp_Banner</String>
+  <String Id="ShortcutPromptDlgDescription">Elige los accesos directos.</String>
+  <String Id="ShortcutPromptDlgDesktopShortcutControlLabel">Crear acceso directo en el escritorio</String>
+  <String Id="ShortcutPromptDlgStartMenuShortcutControlLabel">Crear acceso directo en el menú Inicio</String>
+  <String Id="InstallDirNotEmptyDlg_Title">Instalación de [ProductName]</String>
+  <String Id="ContextMenuCommandLabel">Abrir con [ProductName]</String>
+</WixLocalization>

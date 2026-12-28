@@ -112,6 +112,9 @@
       Value="&quot;[SystemFolder]cmd.exe&quot; /c &quot;taskkill /F /IM $(var.JpAppName).exe &amp; ping -n 3 127.0.0.1&quot;" />
     <CustomAction Id="CloseApp" BinaryKey="WixCA" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
 
+    <WixVariable Id="WixUIDialogBmp" Value="$(env.INSTALADOR_DIR)\dialogo.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(env.INSTALADOR_DIR)\banda.bmp" />
+
     <!-- SpotMusic: casilla "Abrir", marcada, en la última pantalla. -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir SpotMusic al terminar" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />

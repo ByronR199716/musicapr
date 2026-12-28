@@ -27,41 +27,41 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          $dir = "$env:LOCALAPPDATA\SpotMusic-Prueba"
-          function Vivos($n) { $v = @(Get-Process SpotMusic-Prueba -ErrorAction SilentlyContinue); "[$n] procesos: $(($v.Id) -join ',')" }
-          $tag = gh api "repos/$env:REPO/releases?per_page=60" --jq '[.[].tag_name|select(startswith("pc-prueba-"))]|sort_by(split("-")[2]|tonumber)|last'
-          gh release download $tag -R $env:REPO -p '*.msi' -O vieja.msi
-          $p = Start-Process msiexec '/i', "$PWD\vieja.msi", '/qn' -Wait -PassThru; "instalar $tag : $($p.ExitCode)"
-          Copy-Item $dir imagen -Recurse
-          # La carpeta instalada no trae la ficha que jpackage pide: se saca de una imagen mínima.
-          New-Item -ItemType Directory mini | Out-Null; Copy-Item (Get-ChildItem imagen/app -Filter 'desktopApp*.jar')[0].FullName mini/a.jar
-          & "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --dest ficha --name SpotMusic-Prueba --app-version 2.9.900 --input mini --main-jar a.jar --main-class com.maxrave.simpmusic.MainKt --runtime-image imagen/runtime
-          Copy-Item ficha/SpotMusic-Prueba/app/.jpackage.xml imagen/app/ -Force
-          if (-not (Test-Path 'C:\Program Files (x86)\WiX Toolset*')) {
-            curl.exe -fsSL -o wix.zip https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip
-            Expand-Archive wix.zip build/wix
-          }
-          ./desktopApp/instalador/crear.ps1 -App "$PWD\imagen" -Version 2.9.900 -Salida salida/nueva.msi *> crear.log
-          if (-not (Test-Path salida/nueva.msi)) { Get-Content crear.log -Tail 60; throw 'no se creó' }
-          Start-Process "$dir\SpotMusic-Prueba.exe"; Start-Sleep 25; Vivos 'vieja abierta'
-          # Con ventanas, como un cliente: Next, Next, Install y Finish con la casilla marcada.
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $w = New-Object -ComObject WScript.Shell
-          $msi = Start-Process msiexec '/i', "$PWD\salida\nueva.msi", '/l*v', "$PWD\m.log" -PassThru
+          $dir = "$env:LOCALAPPDATA\SpotMusic"
+          function Vivos($n) { $v = @(Get-Process SpotMusic -ErrorAction SilentlyContinue); "[$n] procesos: $(($v.Id) -join ',')  jar: $((Get-ChildItem $dir/app -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 3).Name -join ',')" }
           function Foto($n) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
             $s = [Convert]::ToBase64String($ms.ToArray()); for ($i = 0; $i -lt $s.Length; $i += 4000) { "IMG $n`:" + $s.Substring($i, [Math]::Min(4000, $s.Length - $i)) }
           }
-          Start-Sleep 12
-          foreach ($n in 1..3) { $null = $w.AppActivate('SpotMusic-Prueba Setup'); Start-Sleep 1; $w.SendKeys('{ENTER}'); Start-Sleep 4 }
-          foreach ($n in 1..40) { if (Select-String -Path m.log -Pattern 'Action start.*ExitDialog' -Quiet) { break }; Start-Sleep 3 }
-          Start-Sleep 2; Vivos 'antes de Finish'; Foto 'final'
-          $null = $w.AppActivate('SpotMusic-Prueba Setup'); Start-Sleep 1; $w.SendKeys('{ENTER}'); Start-Sleep 25
-          Vivos 'después de Finish'; Foto 'abierta'
-          "terminó: $($msi.HasExited) $($msi.ExitCode)"
-          "pide reiniciar: $([bool](Select-String -Path m.log -Pattern 'ReplacedInUseFiles|RebootRequired = 1|restart was required' -Quiet))"
-          "jar: $((Get-ChildItem $dir/app -Filter 'desktopApp*.jar').Name)"
-          (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'SpotMusic*' | Select-Object DisplayName, DisplayVersion | Out-String).Trim()
-          Select-String -Path m.log -Pattern 'CloseApp|LaunchApp|WixQuietExec' | Select-Object -First 14 | ForEach-Object Line
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          # Programa de prueba con el nombre oficial, hecho con el de la última pc-prueba.
+          $tag = gh api "repos/$env:REPO/releases?per_page=60" --jq '[.[].tag_name|select(startswith("pc-prueba-"))]|sort_by(split("-")[2]|tonumber)|last'
+          gh release download $tag -R $env:REPO -p '*.msi' -O p.msi
+          Start-Process msiexec '/a', "$PWD\p.msi", '/qn', "TARGETDIR=$PWD\ext" -Wait
+          $app = (Get-ChildItem ext -Recurse -Filter 'desktopApp*.jar')[0].DirectoryName
+          New-Item -ItemType Directory mini | Out-Null; Copy-Item "$app\*" mini -Recurse -Exclude '*.cfg', '.jpackage.xml'
+          & "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --dest img --name SpotMusic --app-version 2.9.900 --input mini --main-jar (Get-ChildItem mini -Filter 'desktopApp*.jar')[0].Name --main-class com.maxrave.simpmusic.MainKt --runtime-image "$app\..\runtime" --java-options '-Dcompose.application.resources.dir=$APPDIR\resources' --java-options '-Dskiko.library.path=$APPDIR' --java-options '--add-opens=java.base/java.nio=ALL-UNNAMED'
+          if (-not (Test-Path 'C:\Program Files (x86)\WiX Toolset*')) {
+            curl.exe -fsSL -o wix.zip https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip
+            Expand-Archive wix.zip build/wix
+          }
+          ./desktopApp/instalador/crear.ps1 -App "$PWD\img\SpotMusic" -Version 2.9.900 -Nombre SpotMusic -Salida salida/nueva.msi *> crear.log
+          if (-not (Test-Path salida/nueva.msi)) { Get-Content crear.log -Tail 60; throw 'no se creó' }
+          # La SpotMusic anterior, abierta, y la misma instrucción que usa su botón "Actualizar".
+          curl.exe -fsSL -o vieja.msi https://github.com/ByronR199716/Spot/releases/download/pc/SpotMusic-Setup.msi
+          $p = Start-Process msiexec '/i', "$PWD\vieja.msi", '/qn' -Wait -PassThru; "instalar la anterior: $($p.ExitCode)"
+          Start-Process "$dir\SpotMusic.exe"; Start-Sleep 20; Vivos 'anterior abierta'
+          $p = Start-Process msiexec '/i', "$PWD\salida\nueva.msi", '/passive', '/norestart', '/l*v', "$PWD\m.log" -Wait -PassThru; "actualizar: $($p.ExitCode)"
+          Start-Process "$dir\SpotMusic.exe"; Start-Sleep 30; Vivos 'nueva abierta'; Foto 'nueva'
+          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'SpotMusic*' | ForEach-Object { "instalado: $($_.DisplayName) $($_.DisplayVersion)" }
+          "accesos: $((Get-ChildItem "$env:USERPROFILE\Desktop", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'SpotMusic*').FullName -join ' | ')"
+          # Las pantallas del instalador, en español y con los dibujos propios.
+          Get-Process SpotMusic -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process msiexec '/x', "$PWD\salida\nueva.msi", '/qn' -Wait
+          $w = New-Object -ComObject WScript.Shell
+          $null = Start-Process msiexec '/i', "$PWD\salida\nueva.msi", '/l*v', "$PWD\n.log" -PassThru; Start-Sleep 12; Foto 'bienvenida'
+          foreach ($n in 1..3) { $null = $w.AppActivate('SpotMusic'); Start-Sleep 1; $w.SendKeys('{ENTER}'); Start-Sleep 4; if ($n -eq 1) { Foto 'carpeta' } }
+          foreach ($n in 1..40) { if (Select-String -Path n.log -Pattern 'Action start.*ExitDialog|Dialog.*ExitDialog' -Quiet) { break }; Start-Sleep 3 }
+          Start-Sleep 4; Foto 'final'
