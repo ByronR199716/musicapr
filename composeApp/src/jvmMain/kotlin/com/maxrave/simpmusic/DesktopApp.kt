@@ -382,6 +382,11 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 DesktopDeepLinkHandler.consumePendingUri()
             }
         }
+        val quitApp = {
+            mediaPlayerHandler.release()
+            Sentry.endSession()
+            exitApplication()
+        }
         val openAppString = stringResource(Res.string.open_app)
         val quitAppString = stringResource(Res.string.quit_app)
         val openMiniPlayer = stringResource(Res.string.open_miniplayer)
@@ -429,16 +434,14 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 }
             }
             Divider()
-            Item(quitAppString) {
-                mediaPlayerHandler.release()
-                Sentry.endSession()
-                exitApplication()
-            }
+            Item(quitAppString) { quitApp() }
         }
         // Every OS keeps its own title bar. On macOS it takes the app's theme below.
         Window(
+            // Musica Pr: la X cierra la app. Para seguir oyendo música sin la ventana, se minimiza. Con el
+            // mini reproductor abierto solo se cierra esta ventana.
             onCloseRequest = {
-                isVisible = false
+                if (MiniPlayerManager.isOpen) isVisible = false else quitApp()
             },
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.circle_app_icon),
@@ -603,6 +606,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 sharedViewModel = sharedViewModel,
                 onCloseRequest = {
                     MiniPlayerManager.isOpen = false
+                    // La ventana principal estaba cerrada: sin esto la app quedaría abierta sin ninguna ventana.
+                    if (!isVisible) DesktopRestoreSignal.request()
                 },
             )
         }

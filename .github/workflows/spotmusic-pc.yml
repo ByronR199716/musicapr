@@ -55,11 +55,11 @@ jobs:
         run: |
           ./gradlew.bat exportLibraryDefinitions --no-configuration-cache
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./gradlew.bat :desktopApp:createReleaseDistributable :desktopApp:packageReleaseMsi --no-configuration-cache
+          ./gradlew.bat :desktopApp:createReleaseDistributable :unzipWix --no-configuration-cache
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force salida | Out-Null
-          $msi = Get-ChildItem desktopApp/build/compose/binaries -Recurse -Filter *.msi | Select-Object -First 1
-          Copy-Item $msi.FullName salida/SpotMusic-Prueba-Setup.msi
+          $app = (Get-ChildItem desktopApp/build/compose/binaries -Recurse -Filter 'SpotMusic-Prueba.exe' | Select-Object -First 1).DirectoryName
+          ./desktopApp/instalador/crear.ps1 -App $app -Version '2.9.${{ github.run_number }}' -Salida salida/SpotMusic-Prueba-Setup.msi
           Get-ChildItem salida
 
       # La app instalada debe abrir: se instala, se arranca y se guarda una captura y su registro.
@@ -83,7 +83,12 @@ jobs:
           $vivos | Select-Object Id, MainWindowTitle, WorkingSet64
           Get-Content "$env:USERPROFILE\.simpmusic\logs\app.log" -Tail 60 -ErrorAction SilentlyContinue
           if (-not $vivos) { throw 'La app se cerró sola' }
-          $vivos | Stop-Process -Force
+          # La X debe cerrar la app del todo.
+          $vivos | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $null = $_.CloseMainWindow() }
+          Start-Sleep 15
+          $quedan = @(Get-Process -Name 'SpotMusic-Prueba' -ErrorAction SilentlyContinue)
+          "Tras la X quedan $($quedan.Count) procesos"
+          if ($quedan) { throw 'La X no cerró la app' }
 
       - name: Guardar la revisión
         if: always()

@@ -56,11 +56,12 @@ jobs:
           }
           Start-Sleep 12
           foreach ($n in 1..3) { $null = $w.AppActivate('SpotMusic-Prueba Setup'); Start-Sleep 1; $w.SendKeys('{ENTER}'); Start-Sleep 4 }
-          foreach ($n in 1..40) { if (Select-String -Path m.log -Pattern 'ExitDialog' -Quiet) { break }; Start-Sleep 3 }
+          foreach ($n in 1..40) { if (Select-String -Path m.log -Pattern 'Action start.*ExitDialog' -Quiet) { break }; Start-Sleep 3 }
           Start-Sleep 2; Vivos 'antes de Finish'; Foto 'final'
           $null = $w.AppActivate('SpotMusic-Prueba Setup'); Start-Sleep 1; $w.SendKeys('{ENTER}'); Start-Sleep 25
           Vivos 'después de Finish'; Foto 'abierta'
           "terminó: $($msi.HasExited) $($msi.ExitCode)"
           "pide reiniciar: $([bool](Select-String -Path m.log -Pattern 'ReplacedInUseFiles|RebootRequired = 1|restart was required' -Quiet))"
-          (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -like 'SpotMusic*' | Select-Object DisplayName, DisplayVersion | Out-String).Trim()
+          "jar: $((Get-ChildItem $dir/app -Filter 'desktopApp*.jar').Name)"
+          (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'SpotMusic*' | Select-Object DisplayName, DisplayVersion | Out-String).Trim()
           Select-String -Path m.log -Pattern 'CloseApp|LaunchApp|WixQuietExec' | Select-Object -First 14 | ForEach-Object Line
