@@ -6,6 +6,7 @@ $uuid = if ($Nombre -eq 'SpotMusic') { '617b77cb-d472-4878-9730-7964bee4b0be' } 
 $env:INSTALADOR_DIR = $PSScriptRoot
 # La misma carpeta de siempre: la SpotMusic anterior, al actualizarse, vuelve a abrir el programa que tenía ahí.
 $carpeta = if ($Nombre -eq 'SpotMusic') { 'Programs\SpotMusic' } else { $Nombre }
+$env:INSTALADOR_EN_PROGRAMS = if ($Nombre -eq 'SpotMusic') { 'si' } else { 'no' }
 $ErrorActionPreference = 'Stop'
 $candle = Get-ChildItem build -Recurse -Filter candle.exe -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $candle) { $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*' -Recurse -Filter candle.exe | Select-Object -First 1 }
