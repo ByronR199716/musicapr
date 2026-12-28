@@ -487,7 +487,6 @@
     <string name="loading">Carregando</string>
     <string name="updating">Atualizando</string>
     <string name="go_to_log_in_page">Ir para a página de acesso</string>
-    <string name="log_in_warning">O YouTube Music agora requer o acesso à conta para fazer a transmissão de músicas, O Piped pode em algum momento não funcionar também. Logue no YouTube para ter uma melhor experiência com a SimpMusic.</string>
     <string name="spotify_canvas_cache">Cache de Tela Spotify</string>
     <string name="clear_canvas_cache">Limpar cache da tela</string>
     <string name="listening_history">Histórico de audição</string>

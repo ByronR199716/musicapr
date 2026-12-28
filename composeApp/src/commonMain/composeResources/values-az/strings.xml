@@ -487,7 +487,6 @@
     <string name="loading">Yüklənilir</string>
     <string name="updating">Yenilənir</string>
     <string name="go_to_log_in_page">Giriş səhifəsinə keç</string>
-    <string name="log_in_warning">YouTube Music indi musiqi yayımı üçün daxil olmanızı tələb edir, Piped Serveri də hərdən işləyə bilməz. SimpMusic ilə daha yaxşı təcrübə əldə etmək üçün YouTube-a daxil olmalısınız.</string>
     <string name="spotify_canvas_cache">Spotify Canvas Keşkəsi</string>
     <string name="clear_canvas_cache">Canvas keşkəsin təmizlə</string>
     <string name="listening_history">Dinləmə tarixçəsi</string>

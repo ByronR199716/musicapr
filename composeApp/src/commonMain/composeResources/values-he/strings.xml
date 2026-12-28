@@ -492,7 +492,6 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="loading">טוען</string>
     <string name="updating">מעדכן</string>
     <string name="go_to_log_in_page">עבור לדף ההתחברות</string>
-    <string name="log_in_warning">YouTube Music מחייב אותך כעת להתחבר כדי להזרים מוזיקה, לפעמים Piped Instance לא יעבוד גם כן. עליך להתחבר ל-YouTube כדי לקבל חווית SimpMusic טובה יותר.</string>
     <string name="spotify_canvas_cache">מטמון הקנבסים של Spotify</string>
     <string name="clear_canvas_cache">נקה את מטמון הקנבסים</string>
     <string name="listening_history">היסטוריית ההשמעה</string>

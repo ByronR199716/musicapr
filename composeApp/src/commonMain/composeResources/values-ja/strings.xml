@@ -484,7 +484,6 @@
     <string name="loading">読み込み中</string>
     <string name="updating">更新中</string>
     <string name="go_to_log_in_page">ログインページに移動</string>
-    <string name="log_in_warning">YouTube Music は現在、音楽をストリーミングするためにログインが必要です。また、Pipedインスタンスは頻繁に動作しないことがあります。SimpMusicをより良い体験にするために、YouTubeにログインすることをお勧めします。</string>
     <string name="spotify_canvas_cache">Spotify Canvas キャッシュ</string>
     <string name="clear_canvas_cache">Canvas のキャッシュを消去</string>
     <string name="listening_history">再生履歴</string>

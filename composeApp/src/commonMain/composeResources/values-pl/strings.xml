@@ -493,7 +493,6 @@
     <string name="loading">Ładowanie</string>
     <string name="updating">Aktualizowanie</string>
     <string name="go_to_log_in_page">Przejdź do strony logowania</string>
-    <string name="log_in_warning">YouTube Music wymaga teraz zalogowania się do strumieniowania muzyki. Instancja Piped może również przestać działać. Należy zalogować się do YouTube, aby uzyskać lepsze doświadczenia z SimpMusic.</string>
     <string name="spotify_canvas_cache">Pamięć podręczna Spotify Canvas</string>
     <string name="clear_canvas_cache">Wyczyść pamięć podręczną Canvas</string>
     <string name="listening_history">Historia odtwarzania</string>

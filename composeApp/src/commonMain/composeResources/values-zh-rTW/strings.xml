@@ -484,7 +484,6 @@
     <string name="loading">載入中</string>
     <string name="updating">更新中</string>
     <string name="go_to_log_in_page">前往登入頁面</string>
-    <string name="log_in_warning">前端替代有時無法工作，現在只有您登入Youtube才能在SimpMusic播放音樂。</string>
     <string name="spotify_canvas_cache">Spotify Canvas快取</string>
     <string name="clear_canvas_cache">清理Spotify Canvas快取</string>
     <string name="listening_history">聆聽紀錄</string>

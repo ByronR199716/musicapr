@@ -487,7 +487,6 @@
     <string name="loading">Yükleniyor</string>
     <string name="updating">Güncelleniyor</string>
     <string name="go_to_log_in_page">Giriş sayfasına git</string>
-    <string name="log_in_warning">YouTube Music artık müzik akışı için oturum açmanızı gerektiriyor, Piped Instance bazen de çalışmıyor. SimpMusic ile daha iyi bir deneyim elde etmek için YouTube'da oturum açmalısınız.</string>
     <string name="spotify_canvas_cache">Spotify Canvas Önbelleği</string>
     <string name="clear_canvas_cache">Canvas önbelleğini temizle</string>
     <string name="listening_history">Dinleme Geçmişi</string>

@@ -487,7 +487,6 @@
     <string name="loading">Ladataan</string>
     <string name="updating">Päivitetään</string>
     <string name="go_to_log_in_page">Siirry kirjautumissivulle</string>
-    <string name="log_in_warning">YouTube Music vaatii nyt kirjautumisen musiikin suoratoistoon, eikä Piped Instance aina toimi. Kirjaudu YouTubeen, niin SimpMusic toimii paremmin.</string>
     <string name="spotify_canvas_cache">Spotify Canvasin välimuisti</string>
     <string name="clear_canvas_cache">Tyhjennä Canvasin välimuisti</string>
     <string name="listening_history">Kuunteluhistoria</string>

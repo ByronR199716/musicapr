@@ -493,7 +493,6 @@
     <string name="loading">Загрузка</string>
     <string name="updating">Обновление</string>
     <string name="go_to_log_in_page">Войти в аккаунт</string>
-    <string name="log_in_warning">YouTube Music теперь требует входа в систему для потоковой передачи музыки, Piped Instance иногда тоже не может работать. Вам следует войти в систему YouTube, чтобы получить лучший опыт работы с SimpMusic.</string>
     <string name="spotify_canvas_cache">Кэш Canvas Spotify</string>
     <string name="clear_canvas_cache">Очистить кэш Canvas</string>
     <string name="listening_history">История прослушивания</string>

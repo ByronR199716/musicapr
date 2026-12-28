@@ -150,6 +150,7 @@ import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.component.HomeShimmer
 import com.maxrave.simpmusic.ui.component.ItemArtistChart
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
+import com.maxrave.simpmusic.extras.MostPlayedGrid
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
 import com.maxrave.simpmusic.ui.component.LocalUserStarted
 import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
@@ -229,6 +230,8 @@ import simpmusic.composeapp.generated.resources.let_s_pick_a_playlist_for_you
 import simpmusic.composeapp.generated.resources.let_s_start_with_a_radio
 import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.log_in_warning
+import simpmusic.composeapp.generated.resources.log_in_not_now
+import simpmusic.composeapp.generated.resources.log_in_suggestion_title
 import simpmusic.composeapp.generated.resources.mood
 import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.party
@@ -319,6 +322,7 @@ fun HomeScreen(
     val homeListState by viewModel.homeListState.collectAsStateWithLifecycle()
     val continuation by viewModel.continuation.collectAsStateWithLifecycle()
 
+    val mostPlayed by viewModel.mostPlayed.collectAsStateWithLifecycle()
     val shouldShowLogInAlert by viewModel.showLogInAlert.collectAsStateWithLifecycle()
 
     val openAppTime by sharedViewModel.openAppTime.collectAsStateWithLifecycle()
@@ -696,7 +700,7 @@ fun HomeScreen(
         }
         AlertDialog(
             title = {
-                Text(stringResource(Res.string.warning))
+                Text(stringResource(Res.string.log_in_suggestion_title))
             },
             text = {
                 Column {
@@ -734,7 +738,7 @@ fun HomeScreen(
                 TextButton(onClick = {
                     viewModel.doneShowLogInAlert(doNotShowAgain)
                 }) {
-                    Text(stringResource(Res.string.cancel))
+                    Text(stringResource(Res.string.log_in_not_now))
                 }
             },
             onDismissRequest = {
@@ -868,6 +872,10 @@ fun HomeScreen(
                                                 with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
                                             ),
                                         )
+                                    }
+                                    // Musica Pr: lo más escuchado, antes de lo que recomienda YouTube.
+                                    if (index == 0 && params == null) {
+                                        MostPlayedGrid(songs = mostPlayed, navController = navController, viewModel = viewModel)
                                     }
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.

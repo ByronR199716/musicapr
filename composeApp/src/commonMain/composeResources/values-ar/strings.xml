@@ -499,7 +499,6 @@
     <string name="loading">جاري التحميل</string>
     <string name="updating">جاري التحديث</string>
     <string name="go_to_log_in_page">الذهاب إلى صفحة تسجيل الدخول</string>
-    <string name="log_in_warning">يتطلب YouTube Music الآن تسجيل الدخول لبث الموسيقى، وقد لا يعمل Piped Instance أحيانًا. يُفضَّل تسجيل الدخول إلى YouTube للحصول على تجربة أفضل مع SimpMusic.</string>
     <string name="spotify_canvas_cache">ذاكرة Spotify Canvas المؤقتة</string>
     <string name="clear_canvas_cache">مسح ذاكرة Canvas المؤقتة</string>
     <string name="listening_history">سجل الاستماع</string>

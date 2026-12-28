@@ -487,7 +487,6 @@
     <string name="loading">Läser in</string>
     <string name="updating">Uppdaterar</string>
     <string name="go_to_log_in_page">Gå till inloggningssidan</string>
-    <string name="log_in_warning">YouTube Music kräver nu att du loggar in för att strömma musik. Ibland fungerar inte heller Piped-instanserna. Vi rekommenderar att du loggar in på YouTube för att SimpMusic ska fungera bättre.</string>
     <string name="spotify_canvas_cache">Cache för Spotify Canvas</string>
     <string name="clear_canvas_cache">Rensa cachen för Canvas</string>
     <string name="listening_history">Lyssningshistorik</string>

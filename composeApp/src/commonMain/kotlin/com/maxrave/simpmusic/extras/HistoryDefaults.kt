@@ -36,6 +36,7 @@ fun HistoryDefaultsNotice() {
     var turnedOn by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(Unit) {
+        HiddenSettings.apply(store)
         val saved = store.getString(DONE_KEY).first()
         if (saved == DONE) return@LaunchedEffect
         val ours =

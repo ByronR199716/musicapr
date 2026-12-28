@@ -487,7 +487,6 @@
     <string name="loading">Caricamento</string>
     <string name="updating">Aggiornando</string>
     <string name="go_to_log_in_page">Vai alla pagina di accesso</string>
-    <string name="log_in_warning">YouTube Music ora richiede di accedere per riprodurre musica, quindi l'istanza Piped potrebbe occasionalmente non funzionare. Si consiglia di accedere a YouTube per ottenere un'esperienza migliore con SimpMusic.</string>
     <string name="spotify_canvas_cache">Cache di Spotify Canvas</string>
     <string name="clear_canvas_cache">Pulisci la cache di Spotify Canvas</string>
     <string name="listening_history">Cronologia d'ascolto</string>

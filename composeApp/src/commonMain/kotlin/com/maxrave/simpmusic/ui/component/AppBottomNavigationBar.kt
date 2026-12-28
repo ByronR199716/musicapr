@@ -73,10 +73,10 @@ fun AppBottomNavigationBar(
     val bottomNavScreens =
         listOfNotNull(
             BottomNavScreen.Home,
-            BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
-            BottomNavScreen.Library,
             BottomNavScreen.Search,
+            BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
+            BottomNavScreen.Library,
+            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
         )
     var selectedIndex by rememberSaveable {
         mutableIntStateOf(
@@ -122,14 +122,9 @@ fun AppBottomNavigationBar(
         }
     }
 
-    // Search rides in its own circular button, so the capsule holds everything else.
-    val barTabs = bottomNavScreens.filter { it != BottomNavScreen.Search }
-
+    // Musica Pr: Buscar va dentro de la barra, como una pestaña más.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        // One centred cluster — capsule, gap, FAB — exactly like the glass bar: fill = false keeps
-        // the capsule at its measured width, so the leftover goes around the cluster instead of
-        // wedging itself between the capsule and the search button.
         horizontalArrangement = Arrangement.Center,
         modifier =
             Modifier
@@ -140,17 +135,12 @@ fun AppBottomNavigationBar(
     ) {
         BoxWithConstraints(Modifier.weight(1f, fill = false)) {
             FlatTabBar(
-                tabs = barTabs,
+                tabs = bottomNavScreens,
                 selectedIndex = selectedIndex,
                 availableWidth = maxWidth,
                 onTabSelected = selectTab,
             )
         }
-        Spacer(Modifier.size(12.dp))
-        FlatSearchButton(
-            selected = selectedIndex == BottomNavScreen.Search.ordinal,
-            onClick = { selectTab(BottomNavScreen.Search) },
-        )
     }
 }
 
@@ -401,10 +391,10 @@ fun AppNavigationRail(
     val bottomNavScreens =
         listOfNotNull(
             BottomNavScreen.Home,
-            BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
-            BottomNavScreen.Library,
             BottomNavScreen.Search,
+            BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
+            BottomNavScreen.Library,
+            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
         )
     var selectedIndex by rememberSaveable {
         mutableIntStateOf(

@@ -487,7 +487,6 @@
     <string name="loading">Laden</string>
     <string name="updating">Bijwerken</string>
     <string name="go_to_log_in_page">Naar de inlogpagina</string>
-    <string name="log_in_warning">YouTube Music vereist nu dat je inlogt om muziek te streamen, en Piped Instance werkt soms ook niet. Log in bij YouTube voor een betere ervaring met SimpMusic.</string>
     <string name="spotify_canvas_cache">Spotify Canvas-cache</string>
     <string name="clear_canvas_cache">Canvas-cache wissen</string>
     <string name="listening_history">Luistergeschiedenis</string>

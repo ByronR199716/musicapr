@@ -484,7 +484,6 @@
     <string name="loading">กำลังโหลด</string>
     <string name="updating">กำลังอัพเดต</string>
     <string name="go_to_log_in_page">ไปที่หน้าเข้าสู่ระบบ</string>
-    <string name="log_in_warning">ตอนนี้ YouTube Music ต้องการให้คุณเข้าสู่ระบบเพื่อสตรีมเพลง Piped Instance อาจไม่สามารถใช้งานได้ในบางครั้ง คุณควรเข้าสู่ระบบ YouTube เพื่อรับประสบการณ์ที่ดีขึ้นกับ SimpMusic</string>
     <string name="spotify_canvas_cache">แคช Spotify Canvas</string>
     <string name="clear_canvas_cache">ล้างแคช canvas</string>
     <string name="listening_history">ประวัติการฟัง</string>

@@ -487,7 +487,6 @@
     <string name="loading">Carregant</string>
     <string name="updating">Actualitzant</string>
     <string name="go_to_log_in_page">Ves a la pàgina d'inici de sessió</string>
-    <string name="log_in_warning">YouTube Music ara requereix que iniciï la sessió per a transmetre música, les instàncies de Piped poden no funcionar correctament en algun moment. Hauria d'iniciar la sessió a YouTube per tindre una millor experiència amb SimpMusic</string>
     <string name="spotify_canvas_cache">Memòria cau d'Spotify Canvas</string>
     <string name="clear_canvas_cache">Esborra la memòria cau de canvas</string>
     <string name="listening_history">Historial d'escolta</string>

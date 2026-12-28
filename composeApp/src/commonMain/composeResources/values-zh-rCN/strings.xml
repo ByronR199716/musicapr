@@ -484,7 +484,6 @@
     <string name="loading">加载中</string>
     <string name="updating">更新中</string>
     <string name="go_to_log_in_page">转到登录页面</string>
-    <string name="log_in_warning">YouTube Music现在要求您登录以串流音乐，Piped实例有时也无法正常工作。 您应该登录到 YouTube 以获得更好的 SimpMusic 体验。</string>
     <string name="spotify_canvas_cache">Spotify Canvas 缓存</string>
     <string name="clear_canvas_cache">清除 canvas 缓存</string>
     <string name="listening_history">收听历史</string>

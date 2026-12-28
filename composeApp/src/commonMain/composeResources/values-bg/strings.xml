@@ -487,7 +487,6 @@
     <string name="loading">Зареждане</string>
     <string name="updating">Актуализиране</string>
     <string name="go_to_log_in_page">Отиди на страницата за вход</string>
-    <string name="log_in_warning">YouTube Music вече изисква да сте вписани за да стриймвате музика, Piped понякога също не работи. Трябва да влезете в YouTube по-добро преживяване със SimpMusic.</string>
     <string name="spotify_canvas_cache">Spotify кеш на изображенията</string>
     <string name="clear_canvas_cache">Изстрий кеша на изображенията</string>
     <string name="listening_history">История на слушане</string>

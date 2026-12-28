@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
+import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.blocked.withoutBlocked
 import com.maxrave.domain.data.model.home.HomeItem
@@ -8,9 +9,16 @@ import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.mediaservice.handler.PlaylistType
+import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.HomeRepository
+import com.maxrave.domain.repository.SongRepository
+import com.maxrave.domain.utils.REPLAY_MIX_PLAYLIST_ID
 import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.utils.toArrayListTrack
+import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.extras.HomeCache
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -30,7 +38,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.home_most_played
 import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
 import simpmusic.composeapp.generated.resources.song
@@ -98,6 +108,11 @@ class HomeViewModel(
 
     private var _params: MutableStateFlow<String?> = MutableStateFlow(null)
     val params: StateFlow<String?> = _params
+
+    private val analyticsRepository: AnalyticsRepository by inject()
+    private val songRepository: SongRepository by inject()
+    private val _mostPlayed: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
+    val mostPlayed: StateFlow<List<SongEntity>> = _mostPlayed
 
     // For showing alert that should log in to YouTube
     private val _showLogInAlert: MutableStateFlow<Boolean> = MutableStateFlow(false)
@@ -222,6 +237,7 @@ class HomeViewModel(
 
     /** El Inicio vuelve a mostrarse: buen momento para poner el nuevo que estaba esperando. */
     fun onHomeShown(atTop: Boolean) {
+        loadMostPlayed()
         if (atTop) pendingHome?.let { showHome(it) }
     }
 
@@ -230,6 +246,37 @@ class HomeViewModel(
         showingSaved = false
         _homeItemList.value = page.items.distinct()
         _homeBackground.value = page.background
+    }
+
+    /** Lo más escuchado de la última semana, luego del último mes y, si falta, de siempre. */
+    private fun loadMostPlayed() {
+        viewModelScope.launch {
+            val blocked = blockedContentRepository.blocked.first()
+            val recent = loadReplayMixSongs(analyticsRepository, songRepository)
+            val songs =
+                (if (recent.size < MOST_PLAYED_COUNT) recent + songRepository.getMostPlayedSongs().first() else recent)
+                    .distinctBy { it.videoId }
+                    .filterNot { blocked.blocks(it.toTrack()) }
+                    .take(MOST_PLAYED_COUNT)
+            // De dos en dos, para que la cuadrícula no quede con un hueco.
+            _mostPlayed.value = songs.take(songs.size - songs.size % 2)
+        }
+    }
+
+    /** Suenan en orden desde la que se tocó y, al terminar, siguen como radio (igual que Replay Mix). */
+    fun playMostPlayed(song: SongEntity) {
+        val songs = _mostPlayed.value
+        setQueueData(
+            QueueData.Data(
+                listTracks = songs.toArrayListTrack(),
+                firstPlayedTrack = song.toTrack(),
+                playlistId = REPLAY_MIX_PLAYLIST_ID,
+                playlistName = getString(Res.string.home_most_played),
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(song.toTrack(), Config.PLAYLIST_CLICK, songs.indexOf(song).coerceAtLeast(0))
     }
 
     fun doneShowLogInAlert(neverShowAgain: Boolean = false) {
@@ -393,6 +440,7 @@ class HomeViewModel(
 
     companion object {
         private const val RETRY_DELAY_MS = 1500L
+        private const val MOST_PLAYED_COUNT = 8
 
         // Home params
         const val HOME_PARAMS_RELAX = "ggM8SgQIBxADSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"

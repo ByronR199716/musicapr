@@ -484,7 +484,6 @@
     <string name="loading">Đang tải</string>
     <string name="updating">Đang cập nhật</string>
     <string name="go_to_log_in_page">Đi tới trang đăng nhập</string>
-    <string name="log_in_warning">YouTube Music hiện tại đang yêu cầu đăng nhập để nghe nhạc trực tuyến, cũng như các thực thể Piped đôi khi không hoạt động. Bạn nên đăng nhập vào YouTube để có trải nghiệm nghe nhạc tốt nhất với SimpMusic.</string>
     <string name="spotify_canvas_cache">Cache của Spotify Canvas</string>
     <string name="clear_canvas_cache">Xoá bộ nhớ cache của Spotify Canvas</string>
     <string name="listening_history">Lịch sử nghe</string>

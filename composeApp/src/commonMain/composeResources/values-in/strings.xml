@@ -484,7 +484,6 @@
     <string name="loading">Memuat</string>
     <string name="updating">Memperbarui</string>
     <string name="go_to_log_in_page">Pergi ke halaman masuk</string>
-    <string name="log_in_warning">YouTube Music sekarang mengharuskan Anda masuk untuk melakukan streaming musik, Piped Instance terkadang tidak dapat berfungsi juga. Anda harus masuk ke YouTube untuk mendapatkan pengalaman yang lebih baik dengan SimpMusic.</string>
     <string name="spotify_canvas_cache">Tembolok Kanvas Spotify</string>
     <string name="clear_canvas_cache">Hapus tembolok kanvas</string>
     <string name="listening_history">Riwayat mendengarkan</string>

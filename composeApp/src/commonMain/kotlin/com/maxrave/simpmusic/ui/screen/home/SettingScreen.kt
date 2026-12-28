@@ -1267,26 +1267,7 @@ fun SettingScreen(
                                 onClick = { showColorPickerDialog = true },
                             )
                         }
-                        SettingItem(
-                            title = stringResource(Res.string.enable_liquid_glass_effect),
-                            subtitle = stringResource(Res.string.enable_liquid_glass_effect_description),
-                            smallSubtitle = true,
-                            switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
-                        )
-                        AnimatedVisibility(
-                            visible =
-                                enableLiquidGlass &&
-                                    settingShown(stringResource(Res.string.liquid_glass_look), stringResource(Res.string.liquid_glass_look_description)),
-                        ) {
-                            Column {
-                                SettingItem(
-                                    title = stringResource(Res.string.liquid_glass_look),
-                                    subtitle = stringResource(Res.string.liquid_glass_look_description),
-                                    smallSubtitle = true,
-                                )
-                                LiquidGlassLookSlider(stored = liquidGlassTint, onCommit = viewModel::setLiquidGlassTint)
-                            }
-                        }
+                        // Musica Pr: el efecto vidrio no se ofrece (HiddenSettings lo deja apagado).
                         SettingItem(
                             title = stringResource(Res.string.scroll_long_text),
                             subtitle = stringResource(Res.string.scroll_long_text_description),
@@ -2495,37 +2476,40 @@ fun SettingScreen(
                     )
                 }
             }
-            item(key = "discord") {
-                SettingGroup(title = stringResource(Res.string.discord_integration)) {
-                    SettingItem(
-                        title =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.log_out_from_discord)
-                            } else {
-                                stringResource(Res.string.log_in_to_discord)
+            // Musica Pr: oculto, salvo para quien ya lo tenía conectado, que necesita poder salir.
+            if (discordLoggedIn) {
+                item(key = "discord") {
+                    SettingGroup(title = stringResource(Res.string.discord_integration)) {
+                        SettingItem(
+                            title =
+                                if (discordLoggedIn) {
+                                    stringResource(Res.string.log_out_from_discord)
+                                } else {
+                                    stringResource(Res.string.log_in_to_discord)
+                                },
+                            subtitle =
+                                if (discordLoggedIn) {
+                                    stringResource(Res.string.logged_in)
+                                } else {
+                                    stringResource(Res.string.intro_login_to_discord)
+                                },
+                            onClick = {
+                                if (discordLoggedIn) {
+                                    viewModel.confirmLogOut(
+                                        confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
+                                    ) { viewModel.logOutDiscord() }
+                                } else {
+                                    navController.navigate(DiscordLoginDestination)
+                                }
                             },
-                        subtitle =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.logged_in)
-                            } else {
-                                stringResource(Res.string.intro_login_to_discord)
-                            },
-                        onClick = {
-                            if (discordLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
-                                ) { viewModel.logOutDiscord() }
-                            } else {
-                                navController.navigate(DiscordLoginDestination)
-                            }
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.enable_rich_presence),
-                        subtitle = stringResource(Res.string.rich_presence_info),
-                        switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
-                        isEnable = discordLoggedIn,
-                    )
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.enable_rich_presence),
+                            subtitle = stringResource(Res.string.rich_presence_info),
+                            switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
+                            isEnable = discordLoggedIn,
+                        )
+                    }
                 }
             }
             // Hidden entirely when the build carries no Last.fm credentials — a FOSS build, or a full
@@ -2617,81 +2601,7 @@ fun SettingScreen(
                     )
                 }
             }
-            item(key = "sponsor_block") {
-                SettingGroup(
-                    title = stringResource(Res.string.sponsorBlock),
-                    // The project's note sits under the card, where a grouped list keeps its explanations.
-                    footer = {
-                        val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
-                        val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
-                        Text(
-                            buildAnnotatedString {
-                                append(beforeUrl)
-                                withLink(
-                                    LinkAnnotation.Url(
-                                        "https://sponsor.ajay.app/",
-                                        TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-                                    ),
-                                ) {
-                                    append("https://sponsor.ajay.app/")
-                                }
-                                append(afterUrl)
-                            },
-                            style = typo().bodySmall,
-                        )
-                    },
-                ) {
-                    SettingItem(
-                        title = stringResource(Res.string.enable_sponsor_block),
-                        subtitle = stringResource(Res.string.skip_sponsor_part_of_video),
-                        switch = (enableSponsorBlock to { viewModel.setSponsorBlockEnabled(it) }),
-                    )
-                    val listName =
-                        SponsorBlockType.toList().map { it.displayString() }
-                    SettingItem(
-                        title = stringResource(Res.string.categories_sponsor_block),
-                        subtitle = stringResource(Res.string.what_segments_will_be_skipped),
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.categories_sponsor_block) },
-                                    multipleSelect =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                listName
-                                                    .mapIndexed { index, item ->
-                                                        (
-                                                            skipSegments?.contains(
-                                                                SponsorBlockType.toList().getOrNull(index)?.value,
-                                                            ) == true
-                                                        ) to item
-                                                    }.also {
-                                                        Logger.w("SettingScreen", "SettingAlertState: $skipSegments")
-                                                        Logger.w("SettingScreen", "SettingAlertState: $it")
-                                                    },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.save) } to { state ->
-                                            viewModel.setSponsorBlockCategories(
-                                                state.multipleSelect
-                                                    ?.getListSelected()
-                                                    ?.map { selected ->
-                                                        listName.indexOf(selected)
-                                                    }?.mapNotNull { s ->
-                                                        SponsorBlockType.toList().getOrNull(s).let {
-                                                            it?.value
-                                                        }
-                                                    }?.toCollection(ArrayList()) ?: arrayListOf(),
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                        isEnable = enableSponsorBlock,
-                    )
-                }
-            }
+            // Musica Pr: SponsorBlock siempre activo y sin ajustes a la vista (HiddenSettings).
             if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                 item(key = "storage") {
                     SettingGroup(title = stringResource(Res.string.storage)) {
@@ -3005,25 +2915,6 @@ fun SettingScreen(
             item(key = "backup") {
                 SettingGroup(
                     title = stringResource(Res.string.backup),
-                    footer = {
-                        val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore("https://www.simpmusic.org/tools")
-                        val afterUrl = stringResource(Res.string.import_data_intro).substringAfter("https://www.simpmusic.org/tools")
-                        Text(
-                            buildAnnotatedString {
-                                append(beforeUrl)
-                                withLink(
-                                    LinkAnnotation.Url(
-                                        "https://www.simpmusic.org/tools",
-                                        TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-                                    ),
-                                ) {
-                                    append("https://www.simpmusic.org/tools")
-                                }
-                                append(afterUrl)
-                            },
-                            style = typo().bodySmall,
-                        )
-                    },
                 ) {
                     SettingItem(
                         title = stringResource(Res.string.backup_downloaded),
@@ -3152,15 +3043,7 @@ fun SettingScreen(
                             }
                         },
                     )
-                    SettingItem(
-                        title = stringResource(Res.string.import_data),
-                        subtitle = stringResource(Res.string.import_playlists_from_other_apps),
-                        onClick = {
-                            coroutineScope.launch {
-                                importLauncher.launch()
-                            }
-                        },
-                    )
+                    // Musica Pr: importar listas de otras apps no se ofrece.
                 }
             }
             item(key = "about_us") {

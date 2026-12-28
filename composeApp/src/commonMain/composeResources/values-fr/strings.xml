@@ -487,7 +487,6 @@
     <string name="loading">Chargement</string>
     <string name="updating">Mise à jour</string>
     <string name="go_to_log_in_page">Accéder à la page de connexion</string>
-    <string name="log_in_warning">YouTube Music vous demande désormais de vous connecter pour écouter de la musique en streaming ; il arrive également que Piped Instance ne fonctionne pas. Nous vous recommandons de vous connecter à YouTube pour profiter pleinement de SimpMusic.</string>
     <string name="spotify_canvas_cache">Cache de Spotify Canvas</string>
     <string name="clear_canvas_cache">Vider le cache de Canvas</string>
     <string name="listening_history">Historique d'écoute</string>
