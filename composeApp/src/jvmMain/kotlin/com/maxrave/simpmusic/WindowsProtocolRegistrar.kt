@@ -15,7 +15,7 @@ internal enum class ProtocolRegistrationDecision {
  * Registry structure:
  * ```
  * HKCU\Software\Classes\simpmusic
- *     (Default) = "URL:SimpMusic Protocol"
+ *     (Default) = "URL:SpotMusic Protocol"
  *     URL Protocol = ""
  *     \DefaultIcon
  *         (Default) = "\"<exe_path>\",0"
@@ -62,8 +62,8 @@ object WindowsProtocolRegistrar {
             }
 
             ProtocolRegistrationDecision.REGISTER -> {
-                register(SCHEME, "URL:SimpMusic Protocol", exePath)
-                register(LASTFM_SCHEME, "URL:SimpMusic Last.fm Callback", exePath)
+                register(SCHEME, "URL:SpotMusic Protocol", exePath)
+                register(LASTFM_SCHEME, "URL:SpotMusic Last.fm Callback", exePath)
             }
         }
     }
@@ -177,7 +177,7 @@ object WindowsProtocolRegistrar {
 
         if (appDir != null) {
             val exeFile =
-                listOf("SimpMusic.exe", "simpmusic.exe")
+                listOf("SpotMusic.exe", "SpotMusic-Prueba.exe")
                     .map { java.io.File(appDir, it) }
                     .firstOrNull { it.exists() }
             if (exeFile != null) {

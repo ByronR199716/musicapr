@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.getPlatform
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -22,6 +24,7 @@ private const val DONE = "done"
 // Las claves con las que `core` guarda los dos ajustes; sin valor = nadie los tocó.
 private const val GOOGLE_KEY = "send_back_to_google"
 private const val LOCAL_KEY = "local_tracking_enabled"
+private const val SMART_DOWNLOADS_KEY = "smart_downloads_enabled"
 
 /**
  * Musica Pr: los dos historiales vienen encendidos. `core` los trae apagados y no se toca, así que se
@@ -32,11 +35,15 @@ private const val LOCAL_KEY = "local_tracking_enabled"
 fun HistoryDefaultsNotice() {
     val store: DataStoreManager = koinInject()
     val scope = rememberCoroutineScope()
+    val isAndroid = getPlatform() == Platform.Android
     var show by remember { mutableStateOf(false) }
     var turnedOn by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(Unit) {
         HiddenSettings.apply(store)
+        // Descargas inteligentes, encendidas mientras nadie las haya tocado (apagarlas en Ajustes se respeta).
+        // Escogen las canciones del historial local y descargan solo con Wi-Fi.
+        if (isAndroid && store.getString(SMART_DOWNLOADS_KEY).first() == null) store.setSmartDownloadsEnabled(true)
         val saved = store.getString(DONE_KEY).first()
         if (saved == DONE) return@LaunchedEffect
         val ours =
@@ -76,10 +83,13 @@ fun HistoryDefaultsNotice() {
             Text(
                 buildString {
                     append("Para recomendarte mejor música, la app ahora recuerda lo que escuchas")
-                    if (LOCAL_KEY in turnedOn) append(" en este teléfono")
+                    if (LOCAL_KEY in turnedOn) append(if (isAndroid) " en este teléfono" else " en esta computadora")
                     append(".")
                     if (GOOGLE_KEY in turnedOn) {
                         append("\n\nSi inicias sesión en YouTube, también se guarda en el historial de tu cuenta de Google.")
+                    }
+                    if (isAndroid && LOCAL_KEY in turnedOn) {
+                        append("\n\nCon Wi-Fi, también descarga sola las canciones que más escuchas para oírlas sin internet.")
                     }
                     append("\n\nPuedes cambiarlo cuando quieras en Ajustes.")
                 },

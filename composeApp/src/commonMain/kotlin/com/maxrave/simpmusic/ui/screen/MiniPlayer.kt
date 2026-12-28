@@ -1,5 +1,12 @@
 package com.maxrave.simpmusic.ui.screen
 
+import com.maxrave.domain.repository.SearchRepository
+import com.maxrave.simpmusic.extras.pageOfPlayingSong
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import kotlinx.coroutines.Job
+import org.jetbrains.compose.resources.getString
+import simpmusic.composeapp.generated.resources.no_album
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -182,6 +189,24 @@ fun MiniPlayer(
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
+
+    val searchRepository: SearchRepository = koinInject()
+    val pageScope = rememberCoroutineScope()
+    var pageLookup by remember { mutableStateOf<Job?>(null) }
+    val openSongPage = {
+        // Un solo toque cuenta mientras se busca.
+        if (pageLookup?.isActive != true) {
+            pageLookup =
+                pageScope.launch {
+                    val page = searchRepository.pageOfPlayingSong(sharedViewModel)
+                    if (page == null) {
+                        sharedViewModel.makeToast(getString(Res.string.no_album))
+                    } else {
+                        navController?.navigate(page) { launchSingleTop = true }
+                    }
+                }
+        }
+    }
 
     val layer = rememberGraphicsLayer()
 
@@ -814,6 +839,16 @@ fun MiniPlayer(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
+                                        // Musica Pr: el nombre lleva a su álbum (o a su artista); el resto abre el reproductor.
+                                        .then(
+                                            if (navController != null) {
+                                                Modifier
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .clickable { openSongPage() }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         .wrapContentHeight(
                                             align = Alignment.CenterVertically,
                                         ).titleMarquee(

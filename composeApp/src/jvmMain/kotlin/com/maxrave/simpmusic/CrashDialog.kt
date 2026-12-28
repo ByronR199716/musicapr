@@ -64,13 +64,13 @@ object CrashDialog {
 
         val stackTrace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
         val versionInfo = try {
-            "SimpMusic Desktop v${VersionManager.getVersionName()}"
+            "SpotMusic PC v${VersionManager.getVersionName()}"
         } catch (_: Exception) {
-            "SimpMusic Desktop"
+            "SpotMusic PC"
         }
 
         val dialog = JDialog().apply {
-            title = "SimpMusic - Unexpected Error"
+            title = "SpotMusic - Error inesperado"
             isModal = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             preferredSize = Dimension(700, 500)
@@ -83,11 +83,11 @@ object CrashDialog {
 
         // Header
         val headerPanel = JPanel(BorderLayout(8, 4)).apply {
-            val titleLabel = JLabel("SimpMusic has crashed").apply {
+            val titleLabel = JLabel("SpotMusic se cerró por un error").apply {
                 font = font.deriveFont(Font.BOLD, 16f)
             }
             val subtitleLabel = JLabel(
-                "<html>An unexpected error occurred. The stack trace below may help diagnose the issue.<br>" +
+                "<html>Ocurrió un error inesperado. Copia este detalle y envíalo a soporte.<br>" +
                     "<font color='gray'>$versionInfo · Thread: ${thread.name}</font></html>"
             ).apply {
                 font = font.deriveFont(12f)
@@ -113,16 +113,16 @@ object CrashDialog {
         // Buttons
         val buttonPanel = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 0))
 
-        val copyButton = JButton("Copy Stack Trace").apply {
+        val copyButton = JButton("Copiar detalle").apply {
             addActionListener {
                 val clipboard = Toolkit.getDefaultToolkit().systemClipboard
                 clipboard.setContents(StringSelection(stackTrace), null)
-                text = "Copied!"
+                text = "Copiado"
                 isEnabled = false
             }
         }
 
-        val closeButton = JButton("Close").apply {
+        val closeButton = JButton("Cerrar").apply {
             addActionListener {
                 dialog.dispose()
             }

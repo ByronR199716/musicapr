@@ -272,6 +272,8 @@ compose.desktop {
     application {
         mainClass = "com.maxrave.simpmusic.MainKt"
         jvmArgs += "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        // El mismo tope que usa el autor en sus instaladores (conveyor.conf).
+        jvmArgs += "-Xmx512m"
 
         nativeDistributions {
             appResourcesRootDir = rootDir.resolve("mpv-natives/")
@@ -290,7 +292,11 @@ compose.desktop {
             }
             targetFormats(*listTarget.toTypedArray())
             modules("jdk.unsupported")
-            packageName = "SimpMusic"
+            // Musica Pr: mientras sea de prueba lleva otro nombre, para instalarse junto a la SpotMusic de PC
+            // que ya usan los clientes (paquete "SpotMusic") sin reemplazarla.
+            packageName = "SpotMusic-Prueba"
+            vendor = "SpotMusic"
+            description = "SpotMusic para PC"
             macOS {
                 val formatedDate =
                     Instant.now().let {
@@ -337,6 +343,14 @@ compose.desktop {
                         .get()
                         .removeSuffix("-hf")
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.ico"))
+                menu = true
+                menuGroup = "SpotMusic"
+                shortcut = true
+                dirChooser = true
+                // Por usuario: no pide permisos de administrador.
+                perUserInstall = true
+                // No cambiar: con el mismo código, una versión nueva reemplaza a la anterior.
+                upgradeUuid = "6f0c2a5e-3a5b-4c0e-9d0a-5d6c1f7e2b84"
             }
             linux {
                 includeAllModules = true

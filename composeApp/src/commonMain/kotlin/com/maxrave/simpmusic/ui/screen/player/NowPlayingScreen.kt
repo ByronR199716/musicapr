@@ -79,8 +79,8 @@ import com.maxrave.simpmusic.ui.component.InfoPlayerBottomSheet
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.toSongEntity
-import com.maxrave.domain.utils.trackMatchScore
 import com.maxrave.domain.repository.SearchRepository
+import com.maxrave.simpmusic.extras.pageOfPlayingSong
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.QueueBottomSheet
 import com.maxrave.simpmusic.ui.component.QueuePosition
@@ -89,7 +89,6 @@ import com.maxrave.simpmusic.ui.component.YouTubeDislikeState
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
@@ -714,17 +713,12 @@ fun NowPlayingScreenContent(
                 if (albumLookup?.isActive != true) {
                     albumLookup =
                         coroutineScope.launch {
-                            val playing = sharedViewModel.nowPlayingState.value
-                            val albumId =
-                                playing?.songEntity?.albumId?.takeIf { it.isNotBlank() }
-                                    ?: playing?.track?.album?.id?.takeIf { it.isNotBlank() }
-                                    // Ni la canción guardada ni la cola traen el álbum: se busca en YouTube Music.
-                                    ?: searchRepository.findAlbumId(commentsVideoId, screenDataState.nowPlayingTitle, screenDataState.artistName)
-                            if (albumId == null) {
+                            val page = searchRepository.pageOfPlayingSong(sharedViewModel)
+                            if (page == null) {
                                 sharedViewModel.makeToast(getString(Res.string.no_album))
                             } else {
                                 onDismiss()
-                                navController.navigate(AlbumDestination(browseId = albumId)) { launchSingleTop = true }
+                                navController.navigate(page) { launchSingleTop = true }
                             }
                         }
                 }
@@ -1050,27 +1044,4 @@ fun NowPlayingScreenContent(
                 actions = actions,
             )
     }
-}
-
-/** Musica Pr: el álbum de una canción que no lo trae guardado: esa misma canción en la búsqueda o, si no sale, la que coincide en título y artista. */
-private suspend fun SearchRepository.findAlbumId(
-    videoId: String?,
-    title: String,
-    artist: String,
-): String? {
-    if (title.isBlank()) return null
-    val songs =
-        getSearchDataSong("$title $artist")
-            .firstOrNull()
-            ?.data
-            .orEmpty()
-            .filter { !it.album?.id.isNullOrBlank() }
-    val match =
-        songs.find { it.videoId == videoId }
-            ?: songs
-                .map { it to trackMatchScore(title, artist.split(",", "&"), it.title.orEmpty(), it.artists.orEmpty().map { a -> a.name }) }
-                .filter { it.second > 0f }
-                .maxByOrNull { it.second }
-                ?.first
-    return match?.album?.id
 }
