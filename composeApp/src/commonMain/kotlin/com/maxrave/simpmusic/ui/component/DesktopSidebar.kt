@@ -1,5 +1,11 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.runtime.compositionLocalOf
+import com.maxrave.simpmusic.ui.icon.Add
+import com.maxrave.simpmusic.ui.icon.Settings
+import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import simpmusic.composeapp.generated.resources.create
+import simpmusic.composeapp.generated.resources.settings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -137,6 +143,9 @@ import simpmusic.composeapp.generated.resources.search_in_your_library
 import simpmusic.composeapp.generated.resources.your_library
 import kotlin.reflect.KClass
 
+/** Musica Pr: la barra lateral de la PC está a la vista, con "Crear" y "Ajustes": el Inicio no los repite. */
+val LocalDesktopSidebarShown = compositionLocalOf { false }
+
 private val SidebarExpandedWidth = 280.dp
 private val SidebarCollapsedWidth = 72.dp
 
@@ -161,9 +170,9 @@ fun DesktopSidebar(
     val navScreens =
         listOfNotNull(
             BottomNavScreen.Home,
+            BottomNavScreen.Search,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
-            BottomNavScreen.Search,
         )
     var selectedIndex by rememberSaveable { mutableIntStateOf(BottomNavScreen.Home.ordinal) }
     // A tab can disappear under the user (tracking turned off, YouTube session ended); fall back to
@@ -335,6 +344,34 @@ fun DesktopSidebar(
                         icon = screen.icon,
                     )
                 }
+                // Musica Pr: "Crear" y "Ajustes" van aquí y no arriba a la derecha del Inicio.
+                CreateActions(
+                    backdrop = backdrop,
+                    navController = navController,
+                    trigger = { inRoom, open ->
+                        SidebarNavRow(
+                            backdrop = backdrop,
+                            label = stringResource(Res.string.create),
+                            selected = false,
+                            collapsed = collapsed,
+                            onClick = open,
+                            icon = {
+                                Box {
+                                    Icon(SimpIcons.Add, contentDescription = null)
+                                    if (inRoom) LiveRoomDot()
+                                }
+                            },
+                        )
+                    },
+                )
+                SidebarNavRow(
+                    backdrop = backdrop,
+                    label = stringResource(Res.string.settings),
+                    selected = false,
+                    collapsed = collapsed,
+                    onClick = { navController.navigate(SettingsDestination) { launchSingleTop = true } },
+                    icon = { Icon(SimpIcons.Settings, contentDescription = null) },
+                )
                 HorizontalDivider(
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),

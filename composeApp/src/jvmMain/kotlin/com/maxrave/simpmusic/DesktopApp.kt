@@ -30,6 +30,8 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.maxrave.common.AppIdentity
+import com.maxrave.common.SELECTED_LANGUAGE
+import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -101,6 +103,7 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -258,10 +261,15 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
 
     val language =
         runBlocking {
-            getKoin()
-                .get<DataStoreManager>()
-                .language
-                .first()
+            val store = getKoin().get<DataStoreManager>()
+            // Musica Pr: español por defecto y el país de la computadora (Ecuador si no se reconoce).
+            // Solo mientras nadie los haya elegido: lo que se cambie en Ajustes se respeta.
+            if (store.getString(SELECTED_LANGUAGE).first() == null) store.putString(SELECTED_LANGUAGE, "es-ES")
+            if (store.getString("location").first() == null) {
+                val country = Locale.getDefault().country
+                store.putString("location", if (SUPPORTED_LOCATION.items.contains(country)) country else "EC")
+            }
+            store.language.first()
         }
     changeLanguageNative(language)
 

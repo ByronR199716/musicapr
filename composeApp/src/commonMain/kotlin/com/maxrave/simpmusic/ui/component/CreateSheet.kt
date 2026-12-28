@@ -90,6 +90,8 @@ fun CreateActions(
     backdrop: PlatformBackdrop,
     navController: NavController,
     onSettings: (() -> Unit)? = null,
+    // Musica Pr: dibuja otro botón en lugar de los de arriba (la fila "Crear" de la barra lateral de la PC).
+    trigger: (@Composable (inRoom: Boolean, open: () -> Unit) -> Unit)? = null,
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
@@ -129,7 +131,9 @@ fun CreateActions(
         }
     }
 
-    if (LocalLiquidGlassEnabled.current) {
+    if (trigger != null) {
+        trigger(room.inRoom) { showCreate = true }
+    } else if (LocalLiquidGlassEnabled.current) {
         Row(
             modifier =
                 Modifier

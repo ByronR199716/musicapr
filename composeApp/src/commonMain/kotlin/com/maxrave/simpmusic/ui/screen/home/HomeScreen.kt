@@ -150,6 +150,7 @@ import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.component.HomeShimmer
 import com.maxrave.simpmusic.ui.component.ItemArtistChart
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
+import com.maxrave.simpmusic.ui.component.LocalDesktopSidebarShown
 import com.maxrave.simpmusic.extras.MostPlayedGrid
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
 import com.maxrave.simpmusic.ui.component.LocalUserStarted
@@ -1175,7 +1176,7 @@ fun HomeScreen(
                             }
                         }
                     }
-                    if (createPinned) {
+                    if (createPinned && !LocalDesktopSidebarShown.current) {
                         Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
                     }
                 }
