@@ -20,3 +20,5 @@ actual fun accessDeviceName(): String {
     val model = Build.MODEL.orEmpty()
     return if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model".trim()
 }
+
+actual fun previousAppAccessCode(): String = ""

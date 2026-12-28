@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.access
 
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.prefs.Preferences
 
 // El identificador que Windows da a cada instalación (MachineGuid), mezclado para no enviar el original.
 // Es el mismo aunque se reinstale la app o se borren sus datos, así la PC no ocupa otro lugar del código.
@@ -28,6 +29,8 @@ private val windowsDeviceId: String by lazy {
                     .getInstance("SHA-256")
                     .digest("spotmusic:$guid".toByteArray())
                     .joinToString("") { "%02x".format(it) }
+                    // 32 letras, igual que la SpotMusic de PC anterior: al actualizarse sigue siendo el mismo equipo.
+                    .take(32)
         }
     }.getOrDefault("")
 }
@@ -40,3 +43,10 @@ actual fun accessDeviceName(): String {
     val tail = windowsDeviceId.takeLast(4).uppercase()
     return if (tail.isEmpty()) "PC · $os" else "PC · $os ($tail)"
 }
+
+// La SpotMusic anterior guardaba su acceso en las preferencias de Java (registro del usuario).
+actual fun previousAppAccessCode(): String =
+    runCatching {
+        val root = Preferences.userRoot()
+        if (root.nodeExists("ec/spotmusic/access")) root.node("ec/spotmusic/access").get("code", "") else ""
+    }.getOrDefault("")

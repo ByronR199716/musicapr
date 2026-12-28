@@ -1,11 +1,12 @@
-name: Compilar SpotMusic PC (Windows, prueba)
+name: Compilar SpotMusic PC (Windows)
 
-# Instalador de PRUEBA para Windows. No cambia el enlace de los clientes: se publica como prerelease y
-# con otro nombre de programa, así se instala junto a la SpotMusic de PC actual.
+# Rama dev: el instalador de los clientes. Se publica como pc-build-N y en el enlace fijo "pc"; reemplaza a la
+# SpotMusic de PC anterior. Rama prueba: prerelease pc-prueba-N, con otro nombre de programa para instalarse aparte.
+# N = número de compilación + 100 en dev: en el panel (100 + N) queda por encima de la SpotMusic anterior (111).
 on:
   workflow_dispatch:
   push:
-    branches: [ 'prueba' ]
+    branches: [ 'dev', 'prueba' ]
     paths:
       - 'desktopApp/**'
       - 'composeApp/src/jvmMain/**'
@@ -19,6 +20,8 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 90
+    env:
+      NOMBRE: ${{ github.ref_name == 'dev' && 'SpotMusic' || 'SpotMusic-Prueba' }}
     defaults:
       run:
         shell: pwsh
@@ -36,10 +39,12 @@ jobs:
 
       - name: Versión y tipo de compilación
         run: |
+          $n = ${{ github.run_number }}; if ($env:NOMBRE -eq 'SpotMusic') { $n += 100 }
+          "N=$n" >> $env:GITHUB_ENV
           $f = 'gradle/libs.versions.toml'
-          (Get-Content $f) -replace '^version-name = .*', 'version-name = "2.9.${{ github.run_number }}"' | Set-Content $f
+          (Get-Content $f) -replace '^version-name = .*', "version-name = `"2.9.$n`"" -replace '^version-code = .*', "version-code = `"$(100 + $n)`"" | Set-Content $f
           Select-String -Path $f -Pattern '^version-(code|name)'
-          Add-Content gradle.properties "`nisFullBuild=false"
+          Add-Content gradle.properties "`nisFullBuild=false`nnombrePc=$env:NOMBRE"
 
       # Solo la parte de Windows del reproductor (mpv), revisada con la huella que el autor fijó en el proyecto.
       - name: Descargar el reproductor (mpv)
@@ -58,16 +63,21 @@ jobs:
           ./gradlew.bat :desktopApp:createReleaseDistributable :unzipWix --no-configuration-cache
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force salida | Out-Null
-          $app = (Get-ChildItem desktopApp/build/compose/binaries -Recurse -Filter 'SpotMusic-Prueba.exe' | Select-Object -First 1).DirectoryName
-          ./desktopApp/instalador/crear.ps1 -App $app -Version '2.9.${{ github.run_number }}' -Salida salida/SpotMusic-Prueba-Setup.msi
+          $app = (Get-ChildItem desktopApp/build/compose/binaries -Recurse -Filter "$env:NOMBRE.exe" | Select-Object -First 1).DirectoryName
+          ./desktopApp/instalador/crear.ps1 -App $app -Version "2.9.$env:N" -Nombre $env:NOMBRE -Salida "salida/$env:NOMBRE-Setup.msi"
           Get-ChildItem salida
 
       # La app instalada debe abrir: se instala, se arranca y se guarda una captura y su registro.
       - name: Instalar y abrir
         run: |
-          $p = Start-Process msiexec -ArgumentList '/i', "`"$PWD\salida\SpotMusic-Prueba-Setup.msi`"", '/qn', '/l*v', 'msi.log' -Wait -PassThru
+          if ($env:NOMBRE -eq 'SpotMusic') {
+            # Como un cliente: encima de la SpotMusic anterior.
+            curl.exe -fsSL -o anterior.msi https://github.com/ByronR199716/Spot/releases/download/pc/SpotMusic-Setup.msi
+            $p = Start-Process msiexec -ArgumentList '/i', "`"$PWD\anterior.msi`"", '/qn' -Wait -PassThru; "anterior: $($p.ExitCode)"
+          }
+          $p = Start-Process msiexec -ArgumentList '/i', "`"$PWD\salida\$env:NOMBRE-Setup.msi`"", '/qn', '/l*v', 'msi.log' -Wait -PassThru
           if ($p.ExitCode) { Get-Content msi.log -Tail 40; throw "El instalador terminó con $($p.ExitCode)" }
-          $exe = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles" -Recurse -Filter 'SpotMusic-Prueba.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $exe = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles" -Recurse -Filter "$env:NOMBRE.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { throw 'No se encontró el programa instalado' }
           "Instalado en $($exe.FullName)"
           New-Item -ItemType Directory -Force revision | Out-Null
@@ -79,14 +89,14 @@ jobs:
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("$PWD\revision\pantalla.png")
           Copy-Item "$env:USERPROFILE\.simpmusic\logs\*" revision -ErrorAction SilentlyContinue
-          $vivos = Get-Process -Name 'SpotMusic-Prueba' -ErrorAction SilentlyContinue
+          $vivos = Get-Process -Name $env:NOMBRE -ErrorAction SilentlyContinue
           $vivos | Select-Object Id, MainWindowTitle, WorkingSet64
           Get-Content "$env:USERPROFILE\.simpmusic\logs\app.log" -Tail 60 -ErrorAction SilentlyContinue
           if (-not $vivos) { throw 'La app se cerró sola' }
           # La X debe cerrar la app del todo.
           $vivos | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $null = $_.CloseMainWindow() }
           Start-Sleep 15
-          $quedan = @(Get-Process -Name 'SpotMusic-Prueba' -ErrorAction SilentlyContinue)
+          $quedan = @(Get-Process -Name $env:NOMBRE -ErrorAction SilentlyContinue)
           "Tras la X quedan $($quedan.Count) procesos"
           if ($quedan) { throw 'La X no cerró la app' }
 
@@ -98,7 +108,21 @@ jobs:
           path: revision
           retention-days: 3
 
+      - name: Publicar para los clientes
+        if: github.ref_name == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "pc-build-$env:N" salida/SpotMusic-Setup.msi --target $env:GITHUB_SHA --title "SpotMusic PC 2.9.$env:N" --notes "Instalador para Windows de 64 bits. Número para el panel: $(100 + [int]$env:N)." --latest=false
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # "pc" es el enlace fijo: siempre baja la última.
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/pc" *> $null
+          if ($LASTEXITCODE) { gh release create pc --target $env:GITHUB_SHA --title 'SpotMusic PC (última versión)' --notes 'Enlace fijo del instalador de Windows.' --latest=false }
+          gh release upload pc salida/SpotMusic-Setup.msi --clobber
+          exit $LASTEXITCODE
+
       - name: Publicar instalador de PRUEBA
+        if: github.ref_name == 'prueba'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: pc-prueba-${{ github.run_number }}

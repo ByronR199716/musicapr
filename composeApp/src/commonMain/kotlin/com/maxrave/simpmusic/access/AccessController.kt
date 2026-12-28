@@ -125,6 +125,7 @@ class AccessController(
         mutex.withLock {
             val s =
                 loadSession() ?: run {
+                    if (importPreviousCode()) return@withLock
                     if (_state.value !is AccessState.Locked) _state.value = AccessState.Locked(null)
                     return@withLock
                 }
@@ -170,6 +171,21 @@ class AccessController(
                 }
             }
         }
+
+    /** Una sola vez: usa el código que el cliente tenía en la SpotMusic de PC anterior. */
+    private suspend fun importPreviousCode(): Boolean {
+        if (get(K_IMPORTED).isNotBlank()) return false
+        val code = normalizeCode(previousAppAccessCode())
+        if (code.length < 6) return false
+        try {
+            val r = api.validateCode(code, deviceId(), deviceName())
+            set(K_IMPORTED, "1")
+            applyResult("code", code, r)
+        } catch (e: AccessUnavailableException) {
+            _state.value = AccessState.Locked("Conéctate a internet para verificar tu acceso y vuelve a abrir la app.")
+        }
+        return true
+    }
 
     private suspend fun applyResult(
         kind: String,
@@ -261,6 +277,7 @@ class AccessController(
     companion object {
         private const val PREFIX = "musicapr_access_"
         private const val K_DEVICE = "device_id"
+        private const val K_IMPORTED = "imported_previous"
         private const val K_KIND = "kind"
         private const val K_CODE = "code"
         private const val K_EXPIRES = "expires_ms"

@@ -176,7 +176,13 @@ fun AppUpdatePrompt() {
 
                     is UpdateUi.Ready -> {
                         Spacer(Modifier.height(16.dp))
-                        Text("Toca \"Instalar\" en la ventana de Android. Si la cerraste, tócalo de nuevo aquí.")
+                        Text(
+                            if (platform == "pc") {
+                                "Instalando… ${AccessConfig.APP_TITLE} se cerrará y se volverá a abrir en unos segundos."
+                            } else {
+                                "Toca \"Instalar\" en la ventana de Android. Si la cerraste, tócalo de nuevo aquí."
+                            },
+                        )
                     }
 
                     is UpdateUi.Failed -> {

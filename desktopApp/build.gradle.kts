@@ -292,9 +292,9 @@ compose.desktop {
             }
             targetFormats(*listTarget.toTypedArray())
             modules("jdk.unsupported")
-            // Musica Pr: mientras sea de prueba lleva otro nombre, para instalarse junto a la SpotMusic de PC
-            // que ya usan los clientes (paquete "SpotMusic") sin reemplazarla.
-            packageName = "SpotMusic-Prueba"
+            // Musica Pr: la de prueba lleva otro nombre para instalarse junto a la de los clientes. La oficial
+            // se llama "SpotMusic" (-PnombrePc=SpotMusic, lo pone el workflow en la rama dev).
+            packageName = providers.gradleProperty("nombrePc").getOrElse("SpotMusic-Prueba")
             vendor = "SpotMusic"
             description = "SpotMusic para PC"
             macOS {
@@ -349,7 +349,7 @@ compose.desktop {
                 dirChooser = true
                 // Por usuario: no pide permisos de administrador.
                 perUserInstall = true
-                // No cambiar: con el mismo código, una versión nueva reemplaza a la anterior.
+                // El instalador que se publica lo arma instalador/crear.ps1, con sus propios códigos.
                 upgradeUuid = "6f0c2a5e-3a5b-4c0e-9d0a-5d6c1f7e2b84"
             }
             linux {
