@@ -33,6 +33,10 @@ jobs:
           gh release download $tag -R $env:REPO -p '*.msi' -O vieja.msi
           $p = Start-Process msiexec '/i', "$PWD\vieja.msi", '/qn' -Wait -PassThru; "instalar $tag : $($p.ExitCode)"
           Copy-Item $dir imagen -Recurse
+          # La carpeta instalada no trae la ficha que jpackage pide: se saca de una imagen mínima.
+          New-Item -ItemType Directory mini | Out-Null; Copy-Item (Get-ChildItem imagen/app -Filter 'desktopApp*.jar')[0].FullName mini/a.jar
+          & "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --dest ficha --name SpotMusic-Prueba --app-version 2.9.900 --input mini --main-jar a.jar --main-class com.maxrave.simpmusic.MainKt --runtime-image imagen/runtime
+          Copy-Item ficha/SpotMusic-Prueba/app/.jpackage.xml imagen/app/ -Force
           if (-not (Test-Path 'C:\Program Files (x86)\WiX Toolset*')) {
             curl.exe -fsSL -o wix.zip https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip
             Expand-Archive wix.zip build/wix
