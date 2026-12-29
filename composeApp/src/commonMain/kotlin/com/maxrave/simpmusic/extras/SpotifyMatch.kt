@@ -18,7 +18,7 @@ import kotlin.math.abs
 private const val SAME_LENGTH = 3
 
 /** Lo mismo cuando el título completo y el artista ya coinciden: hay ediciones con otra entrada o final. */
-private const val CLOSE_LENGTH = 10
+private const val CLOSE_LENGTH = 15
 
 /** El invitado como lo escribe YouTube Music según el idioma: "(con Daft Punk)", "(feat. Sia)", "(with SZA)". */
 private val GUESTS = Regex("""\s*[(\[](?:con|feat\.?|ft\.?|featuring|with)\s+([^()\[\]]+)[)\]]""", RegexOption.IGNORE_CASE)
