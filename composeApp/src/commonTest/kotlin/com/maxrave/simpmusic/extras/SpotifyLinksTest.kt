@@ -100,6 +100,13 @@ class SpotifyLinksTest {
     }
 
     @Test
+    fun avoidsTributeBands() {
+        val song = SpotifySong("Under Pressure - Remastered 2011", listOf("Queen", "David Bowie"), 237, false)
+        assertNull(pickSpotifyMatch(song, listOf(track("Under Pressure", 230, "Dream Queen")), 10, wholeTitle = true))
+        assertEquals("Under Pressure (con David Bowie)", pickSpotifyMatch(song, listOf(track("Under Pressure", 237, "Dream Queen"), track("Under Pressure (con David Bowie)", 238, "Queen")))?.title)
+    }
+
+    @Test
     fun savesTheFoundOnes() {
         val file = Json.decodeFromString(ImportData.serializer(), importFile(SpotifyPlaylist("Mi lista", null, emptyList()), listOf(track("A", 1, "X"), track("B", 2, "Y"), track("A", 1, "X"))))
         assertEquals(listOf("A1", "B2"), file.playlists.single().videoIds)

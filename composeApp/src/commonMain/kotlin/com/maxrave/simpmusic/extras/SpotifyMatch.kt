@@ -93,11 +93,19 @@ internal fun pickSpotifyMatch(
             val theirs = (candidate.artists.orEmpty().map { it.name } + guests).map(::plain)
             val sameLength = seconds > 0 && song.durationSeconds > 0 && gap <= SAME_LENGTH
             val score = trackMatchScore(comparable(song.title, sameLength), artists, comparable(candidate.title, sameLength), theirs)
-            if (score <= 0f || (wholeTitle && score < 0.99f)) null else Triple(candidate, score, gap)
+            // "Queen" y "Dream Queen" se parecen, pero una es la banda y la otra un tributo.
+            val sameArtist = artists.any { mine -> theirs.any { nameWords(it) == nameWords(mine) } }
+            when {
+                score <= 0f -> null
+                wholeTitle && (score < 0.99f || !sameArtist) -> null
+                else -> Triple(candidate, if (sameArtist) score + 1f else score, gap)
+            }
         }.sortedWith(compareByDescending<Triple<Track, Float, Int>> { it.second }.thenBy { if (wholeTitle) it.third else 0 })
         .firstOrNull()
         ?.first
 }
+
+private fun nameWords(name: String): Set<String> = name.split(Regex("[^\\p{L}\\p{N}]+")).filterTo(HashSet()) { it.isNotEmpty() }
 
 private fun String.withoutGuests(): String = replace(GUESTS, "").trim().ifEmpty { this }
 
