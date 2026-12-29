@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -215,7 +216,7 @@ private fun Detected(link: String) {
 @Composable
 private fun Reading() {
     Title("Abriendo tu playlist…")
-    CircularProgressIndicator(Modifier.padding(16.dp))
+    CircularProgressIndicator(Modifier.padding(16.dp), color = Green)
     SecondButton("Cancelar", SpotifyImport::cancel)
 }
 
@@ -250,6 +251,7 @@ private fun Matching(step: SpotifyImport.Step.Matching) {
     LinearProgressIndicator(
         progress = { if (step.total > 0) step.processed.toFloat() / step.total else 0f },
         modifier = Modifier.fillMaxWidth(),
+        color = Green,
     )
     Body("${step.processed} de ${step.total}")
     MainButton("Seguir usando la app", SpotifyImport::hide)
@@ -339,7 +341,12 @@ private fun MainButton(
     text: String,
     onClick: () -> Unit,
 ) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(text) }
+    // El estilo de la app trae su propio gris para el texto: sin color aquí, no se lee sobre el botón.
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black),
+    ) { Text(text, style = typo().titleSmall, color = Color.Black) }
 }
 
 @Composable
@@ -347,7 +354,7 @@ private fun SecondButton(
     text: String,
     onClick: () -> Unit,
 ) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(text) }
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(text, color = MaterialTheme.colorScheme.onSurface) }
 }
 
 @Composable
