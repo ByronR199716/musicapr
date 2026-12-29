@@ -91,6 +91,15 @@ class SpotifyLinksTest {
     }
 
     @Test
+    fun knowsTheSameRecording() {
+        val factoria = SpotifySong("Todavia - Radio Edit", listOf("La Factoria"), 203, false)
+        assertEquals("Todavía", pickSpotifyMatch(factoria, listOf(track("Todavía", 204, "LA FACTORIA")))?.title)
+        val live = SpotifySong("Labios Rotos - En Vivo", listOf("Zoé"), 250, false)
+        assertEquals("Labios Rotos (Live)", pickSpotifyMatch(live, listOf(track("Labios Rotos", 250, "Zoé"), track("Labios Rotos (Live)", 251, "Zoé")))?.title)
+        assertNull(pickSpotifyMatch(SpotifySong("Labios Rotos", listOf("Zoé"), 250, false), listOf(track("Labios Rotos (En Vivo)", 251, "Zoé"))))
+    }
+
+    @Test
     fun savesTheFoundOnes() {
         val file = Json.decodeFromString(ImportData.serializer(), importFile(SpotifyPlaylist("Mi lista", null, emptyList()), listOf(track("A", 1, "X"), track("B", 2, "Y"), track("A", 1, "X"))))
         assertEquals(listOf("A1", "B2"), file.playlists.single().videoIds)

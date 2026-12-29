@@ -5,15 +5,14 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
-import com.maxrave.domain.repository.SearchRepository
-import com.maxrave.domain.utils.Resource
-import com.maxrave.domain.utils.toTrack
+import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.readClipboardLink
 import com.maxrave.simpmusic.getPlatform
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -233,8 +232,14 @@ object SpotifyImport {
                         val matches = match(playlist)
                         val tracks = matches.mapNotNull { it.track }
                         when {
-                            // Ninguna búsqueda respondió: es la conexión, no que las canciones no existan.
                             matches.all { it.failed } -> failed
+                            // Se cortó a medias: mejor seguir luego que guardar una lista incompleta.
+                            matches.count { it.failed } > total / 10 ->
+                                Step.Failed(
+                                    "Ya buscamos ${matches.count { !it.failed }} de $total, pero YouTube pidió una pausa o se cayó el internet. " +
+                                        "Espera unos minutos y toca \"Intentar otra vez\": seguimos desde ahí.",
+                                    playlist,
+                                )
                             tracks.isEmpty() -> done(playlist, matches, null)
                             save(playlist, tracks) -> done(playlist, matches, newestPlaylist(playlist.title))
                             else -> Step.Failed("No se pudo guardar la playlist. Inténtalo otra vez.", playlist)
@@ -256,48 +261,54 @@ object SpotifyImport {
         val failed: Boolean,
     )
 
-    /** Busca de cuatro en cuatro: más a la vez, y YouTube empieza a frenar las búsquedas. */
+    /** Lo encontrado antes de un corte: "Intentar otra vez" sigue desde ahí. */
+    private var partial: Pair<SpotifyPlaylist, List<Match>>? = null
+
+    /**
+     * Busca de cuatro en cuatro: más a la vez, y YouTube empieza a frenar las búsquedas. Si las frena
+     * o se cae el internet, se detiene y deja las que faltan como fallidas.
+     */
     private suspend fun match(playlist: SpotifyPlaylist): List<Match> {
         val total = playlist.songs.size
+        val before = partial?.takeIf { it.first == playlist }?.second
+        partial = null
         val matches = ArrayList<Match>(total)
-        playlist.songs.chunked(4).forEach { group ->
-            matches += coroutineScope { group.map { song -> async { match(song) } }.awaitAll() }
-            _step.value = Step.Matching(playlist.title, matches.size, total)
+        var stop = false
+        playlist.songs.withIndex().chunked(4).forEach { group ->
+            matches +=
+                coroutineScope {
+                    group
+                        .map { (index, song) ->
+                            async {
+                                before?.getOrNull(index)?.takeUnless { it.failed }
+                                    ?: if (stop) Match(song, null, failed = true) else match(song)
+                            }
+                        }.awaitAll()
+                }
+            if (matches.takeLast(group.size).all { it.failed }) stop = true
+            _step.value = Step.Matching(playlist.title, matches.count { !it.failed }, total)
         }
+        if (matches.any { it.failed }) partial = playlist to matches
         return matches
     }
 
     private suspend fun match(song: SpotifySong): Match {
+        val youTube = getKoin().get<YouTube>()
         repeat(2) { attempt ->
             try {
-                return Match(song, findSpotifySong(song, ::search), failed = false)
+                return Match(song, findSpotifySong(song, youTube::searchForSpotify), failed = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Logger.e(TAG, "Falló la búsqueda de ${song.title}: ${e.message}")
+                Logger.e(TAG, "Falló la búsqueda de ${song.title}: ${e.message?.take(120)}")
+                // YouTube frenó las búsquedas: insistir solo lo alarga.
+                val blocked = e is ClientRequestException && e.response.status.value in listOf(403, 429)
+                if (blocked) return Match(song, null, failed = true)
                 if (attempt == 0) delay(1_500)
             }
         }
         return Match(song, null, failed = true)
     }
-
-    private suspend fun search(
-        query: String,
-        videos: Boolean,
-    ): List<Track> {
-        val repository = getKoin().get<SearchRepository>()
-        return if (videos) {
-            repository.getSearchDataVideo(query).first().rows().map { it.toTrack() }
-        } else {
-            repository.getSearchDataSong(query).first().rows().map { it.toTrack() }
-        }
-    }
-
-    private fun <T> Resource<ArrayList<T>>.rows(): List<T> =
-        when (this) {
-            is Resource.Success -> data.orEmpty()
-            else -> error(message ?: "sin respuesta")
-        }
 
     private suspend fun save(
         playlist: SpotifyPlaylist,

@@ -133,6 +133,8 @@ kotlin {
             api(projects.domain)
             api(projects.ktorExt)
             implementation(projects.data)
+            // Musica Pr: la importación de Spotify busca con una sola consulta por canción.
+            implementation(projects.kotlinYtmusicScraper)
 
             // Last.fm (gated: real scrobbler for full builds, no-op stub for FOSS builds).
             // `api` rather than `implementation` so :androidApp can hand it the credentials from

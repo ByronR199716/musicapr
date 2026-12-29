@@ -4,8 +4,13 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.importdata.ImportData
 import com.maxrave.domain.data.model.importdata.ImportPlaylist
 import com.maxrave.domain.data.model.importdata.ImportSong
+import com.maxrave.domain.data.model.searchResult.songs.Album
+import com.maxrave.domain.data.model.searchResult.songs.Artist
+import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.trackMatchScore
+import com.maxrave.kotlinytmusicscraper.YouTube
+import com.maxrave.kotlinytmusicscraper.models.SongItem
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
@@ -25,6 +30,49 @@ private const val PLAIN = "aaaaaeeeeiiiiooooouuuunc"
 private fun plain(text: String): String =
     text.lowercase().map { c -> ACCENTED.indexOf(c).let { if (it >= 0) PLAIN[it] else c } }.joinToString("")
 
+/** "Radio Edit" y parecidos: con la misma duración es la misma grabación, aunque un lado no lo diga. */
+private val RADIO = Regex("""\s+-\s+radio\s+(?:edit|version|mix)\b|\s*[(\[]radio\s+(?:edit|version|mix)[)\]]""", RegexOption.IGNORE_CASE)
+private val LIVE = Regex("""\ben (?:vivo|directo)\b""")
+
+/** El título como se compara: sin invitados ni tildes, y "en vivo" igual que "live". */
+private fun comparable(
+    title: String,
+    sameLength: Boolean,
+): String = plain(cleanSpotifyTitle(title).withoutGuests().let { if (sameLength) it.replace(RADIO, "") else it }).replace(LIVE, "live")
+
+/**
+ * Una sola página de resultados por búsqueda. La pantalla Buscar pide tres, y con una lista larga
+ * YouTube termina bloqueando las búsquedas (error 403).
+ */
+internal suspend fun YouTube.searchForSpotify(
+    query: String,
+    videos: Boolean,
+): List<Track> =
+    search(query, if (videos) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
+        .getOrThrow()
+        .items
+        .filterIsInstance<SongItem>()
+        .filterNot { it.isLive }
+        .map { item ->
+            val seconds = item.duration ?: 0
+            Track(
+                album = item.album?.let { Album(id = it.id, name = it.name) },
+                artists = item.artists.map { Artist(id = it.id, name = it.name) },
+                duration = if (seconds > 0) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "",
+                durationSeconds = seconds,
+                isAvailable = true,
+                isExplicit = item.explicit,
+                likeStatus = "",
+                thumbnails = listOf(Thumbnail(544, item.thumbnail, 544)),
+                title = item.title,
+                videoId = item.id,
+                videoType = item.musicVideoType ?: "",
+                category = null,
+                feedbackTokens = null,
+                resultType = null,
+            )
+        }
+
 /**
  * Musica Pr: el buscador de coincidencias de la app (core) no conoce el "(con …)" que YouTube Music
  * usa en español, y descartaba la canción correcta. Aquí se comparan los títulos sin el invitado.
@@ -35,7 +83,6 @@ internal fun pickSpotifyMatch(
     lengthTolerance: Int = SAME_LENGTH,
     wholeTitle: Boolean = false,
 ): Track? {
-    val title = plain(cleanSpotifyTitle(song.title).withoutGuests())
     val artists = song.artists.map(::plain)
     return candidates
         .mapNotNull { candidate ->
@@ -44,7 +91,8 @@ internal fun pickSpotifyMatch(
             if (gap > lengthTolerance) return@mapNotNull null
             val guests = GUESTS.findAll(candidate.title).flatMap { it.groupValues[1].split(GUEST_SEPARATOR) }
             val theirs = (candidate.artists.orEmpty().map { it.name } + guests).map(::plain)
-            val score = trackMatchScore(title, artists, plain(cleanSpotifyTitle(candidate.title).withoutGuests()), theirs)
+            val sameLength = seconds > 0 && song.durationSeconds > 0 && gap <= SAME_LENGTH
+            val score = trackMatchScore(comparable(song.title, sameLength), artists, comparable(candidate.title, sameLength), theirs)
             if (score <= 0f || (wholeTitle && score < 0.99f)) null else Triple(candidate, score, gap)
         }.sortedWith(compareByDescending<Triple<Track, Float, Int>> { it.second }.thenBy { if (wholeTitle) it.third else 0 })
         .firstOrNull()
