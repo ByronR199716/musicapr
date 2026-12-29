@@ -68,6 +68,7 @@ import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
+import com.maxrave.simpmusic.extras.MyPlaylistsRow
 import com.maxrave.simpmusic.extras.SpotifyImport
 import com.maxrave.simpmusic.extras.SpotifyImportCard
 import com.maxrave.simpmusic.getPlatform
@@ -92,6 +93,7 @@ import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LibraryViewModel
@@ -180,7 +182,8 @@ fun LibraryScreen(
     }
     var showAddSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(nowPlaying) {
+    val libraryVersion by SpotifyImport.libraryVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(nowPlaying, libraryVersion) {
         Logger.w("LibraryScreen", "Check nowPlaying: $nowPlaying")
         viewModel.getRecentlyAdded()
     }
@@ -292,6 +295,13 @@ fun LibraryScreen(
                         // Musica Pr
                         if (SpotifyImport.available) {
                             item(key = "spotify_import") { SpotifyImportCard() }
+                        }
+                        item(key = "my_playlists") {
+                            MyPlaylistsRow(
+                                refresh = libraryVersion to yourLocalPlaylist,
+                                onOpen = { navController.navigate(LocalPlaylistDestination(it)) },
+                                onSeeAll = { viewModel.setCurrentScreen(LibraryChipType.LOCAL_PLAYLIST) },
+                            )
                         }
                         item {
                             // Replay Mix is ranked from playback_event, which local tracking fills.

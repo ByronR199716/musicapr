@@ -1,10 +1,13 @@
 package com.maxrave.simpmusic.extras
 
+import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.extension.plusSeconds
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.SongRepository
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
@@ -22,6 +25,7 @@ import io.ktor.http.decodeURLQueryComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform.getKoin
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -40,6 +45,7 @@ private const val TAG = "SpotifyImport"
 
 /** El último enlace que ya se ofreció importar al verlo copiado: no se vuelve a preguntar por él. */
 private const val LAST_LINK_KEY = "musicapr_spotify_last_link"
+private const val TIDY_KEY = "musicapr_spotify_tidy"
 
 /**
  * Musica Pr: "Traer mi música de Spotify". Vive fuera de las pantallas para que la importación siga
@@ -100,6 +106,10 @@ object SpotifyImport {
     /** Una lista de YouTube pegada aquí: no se importa, se abre. */
     private val _youTubePlaylist = MutableStateFlow<String?>(null)
     val youTubePlaylist: StateFlow<String?> = _youTubePlaylist.asStateFlow()
+
+    /** Cambia cuando la Biblioteca tiene que volver a leerse. */
+    private val _libraryVersion = MutableStateFlow(0)
+    val libraryVersion: StateFlow<Int> = _libraryVersion.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
@@ -314,9 +324,59 @@ object SpotifyImport {
         playlist: SpotifyPlaylist,
         tracks: List<Track>,
     ): Boolean {
-        val end = getKoin().get<ImportRepository>().import(importFile(playlist, tracks), "").last()
-        if (end is ImportProgress.Error) Logger.e(TAG, "No se guardó la lista: ${end.message}")
-        return end is ImportProgress.Success && end.result.playlistsCreated > 0
+        val songs = getKoin().get<SongRepository>()
+        val ids = tracks.map { it.videoId }.distinct()
+        // Guardar la lista y ordenar la Biblioteca van juntos: no se cortan a la mitad.
+        return withContext(NonCancellable) {
+            val known = songs.getSongsByListVideoId(ids).first().mapTo(HashSet()) { it.videoId }
+            val end = getKoin().get<ImportRepository>().import(importFile(playlist, tracks), "").last()
+            if (end is ImportProgress.Error) Logger.e(TAG, "No se guardó la lista: ${end.message}")
+            // La lista ya quedó guardada: si esto falla, solo salen sueltas.
+            runCatching { hideLoose(songs, ids.filterNot { it in known }) }
+                .onFailure { Logger.e(TAG, "No se pudo ordenar la Biblioteca: ${it.message}") }
+            end is ImportProgress.Success && end.result.playlistsCreated > 0
+        }
+    }
+
+    /**
+     * La Biblioteca muestra como "añadida recientemente" toda canción nueva. Las de una lista traída
+     * se marcan como hace la app con las de un álbum: siguen en su lista, pero no salen sueltas.
+     */
+    private suspend fun hideLoose(
+        songs: SongRepository,
+        ids: List<String>,
+    ) {
+        ids.forEach { songs.setInLibrary(it, Config.REMOVED_SONG_DATE_TIME) }
+        _libraryVersion.value++
+    }
+
+    /**
+     * Una sola vez: esconde las canciones que las primeras versiones de prueba dejaron sueltas. Son las
+     * que se guardaron junto con una lista de portada de Spotify; las que ya estaban no se tocan.
+     */
+    suspend fun tidyFirstImports(store: DataStoreManager) {
+        if (!available || store.getString(TIDY_KEY).first() == DataStoreManager.TRUE) return
+        try {
+            val songs = getKoin().get<SongRepository>()
+            val loose =
+                getKoin().get<LocalPlaylistRepository>().getAllLocalPlaylists().first().flatMap { playlist ->
+                    val cover = playlist.thumbnail.orEmpty()
+                    if ("scdn.co" !in cover && "spotifycdn.com" !in cover) return@flatMap emptyList()
+                    val from = playlist.inLibrary.plusSeconds(-60)
+                    val to = playlist.inLibrary.plusSeconds(5)
+                    songs
+                        .getSongsByListVideoId(playlist.tracks.orEmpty())
+                        .first()
+                        .filter { it.inLibrary in from..to }
+                        .map { it.videoId }
+                }
+            hideLoose(songs, loose.distinct())
+            store.putString(TIDY_KEY, DataStoreManager.TRUE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "No se pudo ordenar la Biblioteca: ${e.message}")
+        }
     }
 
     private fun done(

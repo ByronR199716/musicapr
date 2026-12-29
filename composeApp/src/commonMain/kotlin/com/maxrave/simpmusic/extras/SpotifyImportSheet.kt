@@ -82,6 +82,8 @@ fun SpotifyImportHost(navController: NavController) {
     val step by SpotifyImport.step.collectAsStateWithLifecycle()
     val youTubePlaylist by SpotifyImport.youTubePlaylist.collectAsStateWithLifecycle()
 
+    LaunchedEffect(Unit) { SpotifyImport.tidyFirstImports(store) }
+
     // Android solo deja leer lo copiado cuando la app está al frente y con el foco.
     val focused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(focused) {
