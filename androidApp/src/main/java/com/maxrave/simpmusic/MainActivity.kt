@@ -32,6 +32,8 @@ import com.maxrave.common.STATUS_DONE
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.domain.data.model.intent.GenericIntent
+import com.maxrave.simpmusic.extras.MusicLink
+import com.maxrave.simpmusic.extras.findMusicLink
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.ToastType
@@ -148,7 +150,9 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onCreate: ")
         val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        if (data != null) {
+        // Musica Pr: al girar el teléfono, Android repite lo compartido; una lista de Spotify ya se atendió.
+        val repeated = savedInstanceState != null && findMusicLink(data?.toString()) is MusicLink.SpotifyPlaylist
+        if (data != null && !repeated) {
             viewModel.setIntent(
                 GenericIntent(
                     action = intent.action,

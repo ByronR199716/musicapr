@@ -1,0 +1,307 @@
+package com.maxrave.simpmusic.extras
+
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.ImportProgress
+import com.maxrave.domain.repository.ImportRepository
+import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.ktorext.getEngine
+import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.readClipboardLink
+import com.maxrave.simpmusic.getPlatform
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.decodeURLQueryComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.koin.mp.KoinPlatform.getKoin
+import kotlin.coroutines.cancellation.CancellationException
+
+private const val TAG = "SpotifyImport"
+
+/** El último enlace que ya se ofreció importar al verlo copiado: no se vuelve a preguntar por él. */
+private const val LAST_LINK_KEY = "musicapr_spotify_last_link"
+
+/**
+ * Musica Pr: "Traer mi música de Spotify". Vive fuera de las pantallas para que la importación siga
+ * aunque se cierre la hoja o se gire el teléfono; al terminar, la hoja vuelve a salir con el resultado.
+ */
+object SpotifyImport {
+    sealed interface Step {
+        /** Los pasos y el espacio para pegar el enlace. */
+        data class Guide(
+            val error: String? = null,
+        ) : Step
+
+        /** Se vio un enlace de Spotify recién copiado: se pregunta antes de hacer nada. */
+        data class Detected(
+            val link: String,
+        ) : Step
+
+        data object Reading : Step
+
+        data class Preview(
+            val playlist: SpotifyPlaylist,
+        ) : Step
+
+        data class Matching(
+            val title: String,
+            val processed: Int,
+            val total: Int,
+        ) : Step
+
+        data class Done(
+            val title: String,
+            val found: Int,
+            val total: Int,
+            val playlistId: Long?,
+        ) : Step
+
+        /** [playlist] permite reintentar sin volver a pegar el enlace. */
+        data class Failed(
+            val message: String,
+            val playlist: SpotifyPlaylist? = null,
+        ) : Step
+    }
+
+    /** Por ahora solo en Android; la PC viene después de probarla. */
+    val available: Boolean
+        get() = getPlatform() == Platform.Android
+
+    private val _step = MutableStateFlow<Step?>(null)
+    val step: StateFlow<Step?> = _step.asStateFlow()
+
+    private val _visible = MutableStateFlow(false)
+    val visible: StateFlow<Boolean> = _visible.asStateFlow()
+
+    /** Una lista de YouTube pegada aquí: no se importa, se abre. */
+    private val _youTubePlaylist = MutableStateFlow<String?>(null)
+    val youTubePlaylist: StateFlow<String?> = _youTubePlaylist.asStateFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var job: Job? = null
+
+    private val running: Boolean
+        get() = job?.isActive == true && _step.value.let { it is Step.Reading || it is Step.Matching }
+
+    private val client by lazy {
+        HttpClient(getEngine()) {
+            expectSuccess = false
+            followRedirects = false
+            install(HttpTimeout) { requestTimeoutMillis = 20_000 }
+        }
+    }
+
+    /** El botón de la Biblioteca y de "Crear". Con una importación en marcha, la muestra. */
+    fun open() {
+        if (!running) _step.value = Step.Guide()
+        _visible.value = true
+    }
+
+    /** Cerrar la hoja no detiene una importación en marcha; [cancel] sí. */
+    fun hide() {
+        _visible.value = false
+        if (!running) _step.value = null
+    }
+
+    fun cancel() {
+        job?.cancel()
+        _visible.value = false
+        _step.value = null
+    }
+
+    fun youTubePlaylistOpened() {
+        _youTubePlaylist.value = null
+    }
+
+    /** Texto compartido desde otra app. Devuelve false si no es de Spotify, para que siga su camino normal. */
+    fun openShared(text: String): Boolean {
+        if (!available) return false
+        val link = findMusicLink(text)
+        if (link == null || link is MusicLink.YouTubePlaylist) return false
+        _visible.value = true
+        if (!running) load(text)
+        return true
+    }
+
+    /** Al volver a la app: si hay un enlace de lista de Spotify recién copiado, lo ofrece una sola vez. */
+    suspend fun checkClipboard(store: DataStoreManager) {
+        if (!available || _visible.value || _step.value != null) return
+        val text = readClipboardLink(onlyIfLooksLikeLink = true) ?: return
+        val key = findMusicLink(text).key() ?: return
+        if (store.getString(LAST_LINK_KEY).first() == key) return
+        store.putString(LAST_LINK_KEY, key)
+        if (_visible.value || _step.value != null) return
+        _step.value = Step.Detected(text)
+        _visible.value = true
+    }
+
+    fun load(text: String) {
+        val link = findMusicLink(text)
+        when (link) {
+            null -> {
+                _step.value = Step.Guide("Ahí no hay un enlace. En Spotify abre tu playlist y toca Compartir > Copiar enlace.")
+                return
+            }
+
+            is MusicLink.SpotifyOther -> {
+                _step.value = Step.Guide("Ese enlace no es de una playlist. Abre la playlist completa en Spotify y copia su enlace.")
+                return
+            }
+
+            is MusicLink.YouTubePlaylist -> {
+                _visible.value = false
+                _step.value = null
+                _youTubePlaylist.value = link.id
+                return
+            }
+
+            else -> {}
+        }
+        _step.value = Step.Reading
+        job?.cancel()
+        job =
+            scope.launch {
+                // Compartido o pegado a mano: que al volver a la app no lo ofrezca otra vez.
+                link.key()?.let { getKoin().get<DataStoreManager>().putString(LAST_LINK_KEY, it) }
+                val next =
+                    try {
+                        val id =
+                            when (link) {
+                                is MusicLink.SpotifyPlaylist -> link.id
+                                is MusicLink.SpotifyShort -> resolveShort(link.url)
+                                else -> null
+                            }
+                        if (id == null) {
+                            Step.Guide("Ese enlace no lleva a una playlist. Abre la playlist en Spotify y copia su enlace.")
+                        } else {
+                            val playlist = fetch(id)
+                            if (playlist.songs.isEmpty()) Step.Guide("Esa playlist está vacía.") else Step.Preview(playlist)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: SpotifyPlaylistUnavailable) {
+                        Step.Guide(
+                            "Esa playlist es privada o ya no existe. En Spotify ábrela, toca los tres puntos (⋮) y elige " +
+                                "\"Hacer pública\". Luego inténtalo otra vez.",
+                        )
+                    } catch (e: SpotifyPageChanged) {
+                        Logger.e(TAG, "La página de Spotify no se pudo leer")
+                        Step.Failed("Spotify no nos dejó leer la playlist. Inténtalo más tarde; si sigue igual, avísanos.")
+                    } catch (e: Exception) {
+                        Logger.e(TAG, "No se pudo leer la playlist: ${e.message}")
+                        Step.Failed("No se pudo conectar con Spotify. Revisa tu internet e inténtalo otra vez.")
+                    }
+                _step.value = next
+                _visible.value = true
+            }
+    }
+
+    fun import(playlist: SpotifyPlaylist) {
+        val total = playlist.songs.size
+        _step.value = Step.Matching(playlist.title, 0, total)
+        job?.cancel()
+        job =
+            scope.launch {
+                val failed = Step.Failed("No se pudieron buscar las canciones. Revisa tu internet e inténtalo otra vez.", playlist)
+                val next =
+                    try {
+                        var last: Step = failed
+                        getKoin().get<ImportRepository>().import(playlist.toImportFile(), "").collect { progress ->
+                            when (progress) {
+                                is ImportProgress.Matching -> {
+                                    _step.value = Step.Matching(playlist.title, progress.processed, total)
+                                }
+
+                                is ImportProgress.Success -> {
+                                    val created = progress.result.playlistsCreated > 0
+                                    last =
+                                        Step.Done(
+                                            title = playlist.title,
+                                            found = total - progress.result.notFound,
+                                            total = total,
+                                            playlistId = if (created) newestPlaylist(playlist.title) else null,
+                                        )
+                                }
+
+                                is ImportProgress.Error -> {
+                                    Logger.e(TAG, "La importación falló: ${progress.message}")
+                                    last = failed
+                                }
+
+                                else -> {}
+                            }
+                        }
+                        last
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.e(TAG, "La importación falló: ${e.message}")
+                        failed
+                    }
+                _step.value = next
+                _visible.value = true
+            }
+    }
+
+    private suspend fun newestPlaylist(title: String): Long? =
+        getKoin()
+            .get<LocalPlaylistRepository>()
+            .getAllLocalPlaylists()
+            .first()
+            .filter { it.title == title }
+            .maxOfOrNull { it.id }
+
+    internal suspend fun fetch(id: String): SpotifyPlaylist {
+        val response = request("https://open.spotify.com/embed/playlist/$id")
+        when (response.status.value) {
+            200 -> {}
+            400, 401, 403, 404, 410 -> throw SpotifyPlaylistUnavailable()
+            else -> error("Spotify respondió ${response.status.value}")
+        }
+        return parseSpotifyPage(response.bodyAsText())
+    }
+
+    /** Sigue un enlace corto, solo por páginas de Spotify, hasta dar con la lista. */
+    private suspend fun resolveShort(url: String): String? {
+        var next = url
+        repeat(5) {
+            val response = request(next)
+            val target = response.headers["Location"] ?: response.bodyAsText()
+            val decoded = runCatching { target.decodeURLQueryComponent() }.getOrDefault(target)
+            when (val link = findMusicLink(target).takeIf { it is MusicLink.SpotifyPlaylist } ?: findMusicLink(decoded)) {
+                is MusicLink.SpotifyPlaylist -> return link.id
+                is MusicLink.SpotifyShort -> if (link.url == next) return null else next = link.url
+                else -> return null
+            }
+        }
+        return null
+    }
+
+    private suspend fun request(url: String): HttpResponse =
+        client.get(url) {
+            header(
+                "User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+            )
+            header("Accept-Language", "es")
+        }
+
+    private fun MusicLink?.key(): String? =
+        when (this) {
+            is MusicLink.SpotifyPlaylist -> id
+            is MusicLink.SpotifyShort -> url
+            else -> null
+        }
+}

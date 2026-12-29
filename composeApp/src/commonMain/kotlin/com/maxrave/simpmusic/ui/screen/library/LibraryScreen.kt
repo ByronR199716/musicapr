@@ -68,6 +68,8 @@ import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
+import com.maxrave.simpmusic.extras.SpotifyImport
+import com.maxrave.simpmusic.extras.SpotifyImportCard
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.Chip
@@ -287,6 +289,10 @@ fun LibraryScreen(
                             ),
                         state = state,
                     ) {
+                        // Musica Pr
+                        if (SpotifyImport.available) {
+                            item(key = "spotify_import") { SpotifyImportCard() }
+                        }
                         item {
                             // Replay Mix is ranked from playback_event, which local tracking fills.
                             LibraryTilingBox(

@@ -48,7 +48,9 @@ import androidx.navigation.NavController
 import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.extras.SpotifyImport
 import com.maxrave.simpmusic.ui.icon.Add
+import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.Sensors
@@ -217,6 +219,18 @@ private fun CreateSheet(
                     subtitle = stringResource(Res.string.create_playlist_description),
                     onClick = onPlaylist,
                 )
+                // Musica Pr
+                if (SpotifyImport.available) {
+                    CreateRow(
+                        icon = SimpIcons.Download,
+                        title = "Traer mi música de Spotify",
+                        subtitle = "Copia el enlace de tu playlist y listo",
+                        onClick = {
+                            onDismiss()
+                            SpotifyImport.open()
+                        },
+                    )
+                }
                 CreateRow(
                     icon = SimpIcons.Sensors,
                     title = stringResource(Res.string.radio),

@@ -69,6 +69,8 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.access.AccessGate
+import com.maxrave.simpmusic.extras.SpotifyImport
+import com.maxrave.simpmusic.extras.SpotifyImportHost
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
@@ -253,6 +255,11 @@ fun App(
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
         val data = intent.data
+        // Musica Pr: una lista compartida desde Spotify se importa.
+        if (data != null && SpotifyImport.openShared(data.toString())) {
+            viewModel.setIntent(null)
+            return@LaunchedEffect
+        }
         Logger.d("MainActivity", "onCreate: $data")
         if (data != null) {
             // A link that launched the app can get here before NavHost, composed further down, has
@@ -570,6 +577,7 @@ fun App(
     ) {
         // Versión no oficial: el control de "build oficial" se reemplaza por el acceso con códigos.
         AccessGate(onLocked = { viewModel.stopPlayer() }) {
+        SpotifyImportHost(navController)
         // Read inside AppTheme so MaterialTheme reflects the resolved scheme.
         val isLightScheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
