@@ -1,8 +1,5 @@
 package com.maxrave.simpmusic.extras
 
-import com.maxrave.domain.data.model.importdata.LinkImportData
-import com.maxrave.domain.data.model.importdata.LinkImportPlaylist
-import com.maxrave.domain.data.model.importdata.LinkImportSong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -117,28 +114,6 @@ fun parseSpotifyPage(html: String): SpotifyPlaylist {
         songs = songs,
     )
 }
-
-/**
- * La lista en el formato que ya sabe importar la app ([LinkImportData]): ella busca cada canción en
- * YouTube Music, compara versión, título, artista y duración, y guarda la lista.
- */
-fun SpotifyPlaylist.toImportFile(): String =
-    Json.encodeToString(
-        LinkImportData.serializer(),
-        LinkImportData(
-            songs =
-                songs.mapIndexed { index, song ->
-                    LinkImportSong(
-                        key = index.toString(),
-                        title = cleanSpotifyTitle(song.title),
-                        artistName = song.artists.ifEmpty { null },
-                        durationSeconds = song.durationSeconds,
-                        isExplicit = song.explicit,
-                    )
-                },
-            playlists = listOf(LinkImportPlaylist(title = title, thumbnail = cover, keys = songs.indices.map { it.toString() })),
-        ),
-    )
 
 private val REMASTER = Regex("""\s+-\s+(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed|izado|izada|izados)?\b.*$|\s*[(\[][^()\[\]]*remaster[^()\[\]]*[)\]]""", RegexOption.IGNORE_CASE)
 private val SOUNDTRACK = Regex("""\s+-\s+from\s+["“].*$|\s*[(\[]from\s+[^()\[\]]*[)\]]""", RegexOption.IGNORE_CASE)

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -272,7 +273,23 @@ private fun Done(
     Title("¡Lista! Ya está en tu biblioteca")
     Body("${step.title}: encontramos ${step.found} de ${songs(step.total)}.")
     if (step.found < step.total) {
-        Body("Las que faltan no estaban en YouTube Music o no coincidían bien, y no quisimos ponerte otra versión.")
+        Body(
+            if (step.failed > 0) {
+                "Algunas no se pudieron buscar porque falló el internet. Faltaron:"
+            } else {
+                "Estas no las encontramos y no quisimos ponerte otra versión:"
+            },
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 160.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            step.missing.forEach {
+                Text("• $it", style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
     val id = step.playlistId
     if (id != null) {

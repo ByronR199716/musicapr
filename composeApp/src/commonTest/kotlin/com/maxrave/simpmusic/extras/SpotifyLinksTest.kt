@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.extras
 
-import com.maxrave.domain.data.model.importdata.LinkImportData
+import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.importdata.ImportData
+import com.maxrave.domain.data.model.searchResult.songs.Artist
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,9 +52,6 @@ class SpotifyLinksTest {
             listOf(SpotifySong("BbY WOW", listOf("KAROL G", "Judeline"), 225, true), SpotifySong("Sin datos", emptyList(), 0, false)),
             parsed.songs,
         )
-        val file = Json.decodeFromString(LinkImportData.serializer(), parsed.toImportFile())
-        assertEquals(file.songs.map { it.key }, file.playlists.single().keys)
-        assertEquals(225, file.songs.first().durationSeconds)
     }
 
     @Test
@@ -73,5 +72,28 @@ class SpotifyLinksTest {
         assertEquals("Feel So Close - Radio Edit", cleanSpotifyTitle("Feel So Close - Radio Edit"))
         assertEquals("De Lejitos - Remix", cleanSpotifyTitle("De Lejitos - Remix"))
         assertEquals("(From Afar)", cleanSpotifyTitle("(From Afar)"))
+    }
+
+    private fun track(
+        title: String,
+        seconds: Int,
+        vararg artists: String,
+    ) = Track(null, artists.map { Artist("id", it) }, "", seconds, true, false, null, null, title, title + seconds, null, null, null, null)
+
+    @Test
+    fun understandsSpanishGuests() {
+        val song = SpotifySong("Starboy", listOf("The Weeknd", "Daft Punk"), 230, false)
+        val right = track("Starboy (con Daft Punk)", 231, "The Weeknd")
+        assertEquals(right, pickSpotifyMatch(song, listOf(track("Starboy", 276, "Piano Project"), right)))
+        val feat = SpotifySong("Outside (feat. Ellie Goulding)", listOf("Calvin Harris", "Ellie Goulding"), 227, false)
+        assertEquals("Outside (con Ellie Goulding)", pickSpotifyMatch(feat, listOf(track("Outside", 227, "Cardi B"), track("Outside (con Ellie Goulding)", 228, "Calvin Harris")))?.title)
+        assertNull(pickSpotifyMatch(song, listOf(track("Starboy (Remix) (con Daft Punk)", 230, "The Weeknd"))))
+    }
+
+    @Test
+    fun savesTheFoundOnes() {
+        val file = Json.decodeFromString(ImportData.serializer(), importFile(SpotifyPlaylist("Mi lista", null, emptyList()), listOf(track("A", 1, "X"), track("B", 2, "Y"), track("A", 1, "X"))))
+        assertEquals(listOf("A1", "B2"), file.playlists.single().videoIds)
+        assertEquals(listOf("A1", "B2"), file.songs.map { it.videoId })
     }
 }

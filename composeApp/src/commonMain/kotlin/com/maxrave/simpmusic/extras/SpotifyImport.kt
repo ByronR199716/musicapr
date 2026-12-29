@@ -1,9 +1,13 @@
 package com.maxrave.simpmusic.extras
 
+import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.SearchRepository
+import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.utils.toTrack
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -20,10 +24,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform.getKoin
 import kotlin.coroutines.cancellation.CancellationException
@@ -66,6 +75,10 @@ object SpotifyImport {
             val found: Int,
             val total: Int,
             val playlistId: Long?,
+            /** Las que no se encontraron, para que el cliente las busque a mano. */
+            val missing: List<String>,
+            /** De ellas, las que no se pudieron buscar por la conexión. */
+            val failed: Int,
         ) : Step
 
         /** [playlist] permite reintentar sin volver a pegar el enlace. */
@@ -217,33 +230,15 @@ object SpotifyImport {
                 val failed = Step.Failed("No se pudieron buscar las canciones. Revisa tu internet e inténtalo otra vez.", playlist)
                 val next =
                     try {
-                        var last: Step = failed
-                        getKoin().get<ImportRepository>().import(playlist.toImportFile(), "").collect { progress ->
-                            when (progress) {
-                                is ImportProgress.Matching -> {
-                                    _step.value = Step.Matching(playlist.title, progress.processed, total)
-                                }
-
-                                is ImportProgress.Success -> {
-                                    val created = progress.result.playlistsCreated > 0
-                                    last =
-                                        Step.Done(
-                                            title = playlist.title,
-                                            found = total - progress.result.notFound,
-                                            total = total,
-                                            playlistId = if (created) newestPlaylist(playlist.title) else null,
-                                        )
-                                }
-
-                                is ImportProgress.Error -> {
-                                    Logger.e(TAG, "La importación falló: ${progress.message}")
-                                    last = failed
-                                }
-
-                                else -> {}
-                            }
+                        val matches = match(playlist)
+                        val tracks = matches.mapNotNull { it.track }
+                        when {
+                            // Ninguna búsqueda respondió: es la conexión, no que las canciones no existan.
+                            matches.all { it.failed } -> failed
+                            tracks.isEmpty() -> done(playlist, matches, null)
+                            save(playlist, tracks) -> done(playlist, matches, newestPlaylist(playlist.title))
+                            else -> Step.Failed("No se pudo guardar la playlist. Inténtalo otra vez.", playlist)
                         }
-                        last
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -254,6 +249,77 @@ object SpotifyImport {
                 _visible.value = true
             }
     }
+
+    private class Match(
+        val song: SpotifySong,
+        val track: Track?,
+        val failed: Boolean,
+    )
+
+    /** Busca de cuatro en cuatro: más a la vez, y YouTube empieza a frenar las búsquedas. */
+    private suspend fun match(playlist: SpotifyPlaylist): List<Match> {
+        val total = playlist.songs.size
+        val matches = ArrayList<Match>(total)
+        playlist.songs.chunked(4).forEach { group ->
+            matches += coroutineScope { group.map { song -> async { match(song) } }.awaitAll() }
+            _step.value = Step.Matching(playlist.title, matches.size, total)
+        }
+        return matches
+    }
+
+    private suspend fun match(song: SpotifySong): Match {
+        repeat(2) { attempt ->
+            try {
+                return Match(song, findSpotifySong(song, ::search), failed = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e(TAG, "Falló la búsqueda de ${song.title}: ${e.message}")
+                if (attempt == 0) delay(1_500)
+            }
+        }
+        return Match(song, null, failed = true)
+    }
+
+    private suspend fun search(
+        query: String,
+        videos: Boolean,
+    ): List<Track> {
+        val repository = getKoin().get<SearchRepository>()
+        return if (videos) {
+            repository.getSearchDataVideo(query).first().rows().map { it.toTrack() }
+        } else {
+            repository.getSearchDataSong(query).first().rows().map { it.toTrack() }
+        }
+    }
+
+    private fun <T> Resource<ArrayList<T>>.rows(): List<T> =
+        when (this) {
+            is Resource.Success -> data.orEmpty()
+            else -> error(message ?: "sin respuesta")
+        }
+
+    private suspend fun save(
+        playlist: SpotifyPlaylist,
+        tracks: List<Track>,
+    ): Boolean {
+        val end = getKoin().get<ImportRepository>().import(importFile(playlist, tracks), "").last()
+        if (end is ImportProgress.Error) Logger.e(TAG, "No se guardó la lista: ${end.message}")
+        return end is ImportProgress.Success && end.result.playlistsCreated > 0
+    }
+
+    private fun done(
+        playlist: SpotifyPlaylist,
+        matches: List<Match>,
+        playlistId: Long?,
+    ) = Step.Done(
+        title = playlist.title,
+        found = matches.count { it.track != null },
+        total = matches.size,
+        playlistId = playlistId,
+        missing = matches.filter { it.track == null }.map { (it.song.artists.take(1) + it.song.title).joinToString(" – ") },
+        failed = matches.count { it.failed },
+    )
 
     private suspend fun newestPlaylist(title: String): Long? =
         getKoin()
