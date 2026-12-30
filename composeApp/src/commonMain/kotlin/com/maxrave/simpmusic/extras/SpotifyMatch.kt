@@ -179,21 +179,31 @@ private fun nameWords(name: String): Set<String> = name.split(Regex("[^\\p{L}\\p
 
 private fun String.withoutGuests(): String = replace(GUESTS, "").trim().ifEmpty { this }
 
+/** Comillas y signos que YouTube no necesita: con ellos en la búsqueda, la canción sale más abajo o no sale. */
+private val SEARCH_NOISE = Regex("[^\\p{L}\\p{N}\\p{M}\\s'’&.$-]+")
+private val SPACES = Regex("\\s+")
+
+private fun searchable(text: String): String = text.replace(SEARCH_NOISE, " ").replace(SPACES, " ").trim().ifEmpty { text }
+
+/**
+ * Las formas de preguntar por una canción, de la más segura a la más abierta: con el artista, con el
+ * otro artista y solo el título. YouTube no responde siempre igual, y lo que una no trae lo trae otra.
+ */
+internal fun spotifyQueries(song: SpotifySong): List<String> {
+    val title = searchable(cleanSpotifyTitle(song.title).withoutGuests())
+    return (song.artists.take(2).map { "$title ${searchable(it)}" } + title).distinct()
+}
+
 /**
  * Busca una canción de Spotify en YouTube Music. Con [search] (texto, si se buscan videos) devuelve
- * los resultados, o lanza un error si no hubo conexión. Nunca toma "el primero que salga": una canción
- * equivocada en la lista es peor que una que falta.
+ * los resultados, o lanza un error si no hubo conexión. Solo sigue preguntando si aún no aparece, y
+ * nunca toma "el primero que salga": una canción equivocada en la lista es peor que una que falta.
  */
 internal suspend fun findSpotifySong(
     song: SpotifySong,
     search: suspend (query: String, videos: Boolean) -> List<Track>,
 ): Track? {
-    val title = cleanSpotifyTitle(song.title).withoutGuests()
-    val queries =
-        listOf(
-            listOfNotNull(title, song.artists.firstOrNull()).joinToString(" "),
-            (listOf(title) + song.artists.take(3)).joinToString(" "),
-        ).distinct()
+    val queries = spotifyQueries(song)
     for (query in queries) {
         val songs = search(query, false)
         pickSpotifyMatch(song, songs)?.let { return it }

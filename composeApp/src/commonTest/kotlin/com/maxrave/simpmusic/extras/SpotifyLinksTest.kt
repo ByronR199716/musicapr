@@ -107,6 +107,16 @@ class SpotifyLinksTest {
     }
 
     @Test
+    fun asksInSeveralWays() {
+        assertEquals(
+            listOf("Juan En La Ciudad Ricardo Richie Ray", "Juan En La Ciudad Bobby Cruz", "Juan En La Ciudad"),
+            spotifyQueries(SpotifySong("Juan En La Ciudad", listOf("Ricardo \"Richie\" Ray", "Bobby Cruz"), 273, false)),
+        )
+        assertEquals(listOf("Con quién andará KAROL G", "Con quién andará"), spotifyQueries(SpotifySong("Con quién andará?", listOf("KAROL G"), 182, false)))
+        assertEquals(listOf("???"), spotifyQueries(SpotifySong("???", emptyList(), 0, false)))
+    }
+
+    @Test
     fun savesTheFoundOnes() {
         val file = Json.decodeFromString(ImportData.serializer(), importFile(SpotifyPlaylist("Mi lista", null, emptyList()), listOf(track("A", 1, "X"), track("B", 2, "Y"), track("A", 1, "X"))))
         assertEquals(listOf("A1", "B2"), file.playlists.single().videoIds)
