@@ -1,0 +1,26 @@
+name: Pruebas de la importación (temporal)
+on:
+  push:
+    branches: [ 'revisar-importar' ]
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: "microsoft"
+          cache: 'gradle'
+      - name: Pruebas
+        env:
+          SPOTIFY_LIVE: "0"
+        run: |
+          echo "" >> gradle.properties; echo "isFullBuild=false" >> gradle.properties
+          ./gradlew :composeApp:jvmTest --tests '*MyPlaylists*' --tests '*SpotifyLinks*' --no-configuration-cache --continue 2>&1 | tail -150
+          grep -h '<testsuite \|<failure' $(find composeApp/build/test-results/jvmTest -name '*.xml') | cut -c1-300
