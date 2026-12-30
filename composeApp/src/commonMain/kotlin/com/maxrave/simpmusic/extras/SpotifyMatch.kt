@@ -11,7 +11,21 @@ import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.trackMatchScore
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.SongItem
+import com.maxrave.kotlinytmusicscraper.models.YouTubeClient
+import com.maxrave.kotlinytmusicscraper.models.YouTubeLocale
+import com.maxrave.kotlinytmusicscraper.models.response.SearchResponse
+import com.maxrave.kotlinytmusicscraper.pages.SearchPage
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlin.math.abs
 
 /** Diferencia de duración, en segundos, con la que sigue siendo la misma grabación. */
@@ -40,17 +54,72 @@ private fun comparable(
     sameLength: Boolean,
 ): String = plain(cleanSpotifyTitle(title).withoutGuests().let { if (sameLength) it.replace(RADIO, "") else it }).replace(LIVE, "live")
 
+private val YOUTUBE_JSON =
+    Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
+
+/** YouTube frenó las búsquedas (403 o 429): insistir solo lo alarga. */
+internal class SearchBlocked : Exception()
+
 /**
- * Una sola página de resultados por búsqueda. La pantalla Buscar pide tres, y con una lista larga
- * YouTube termina bloqueando las búsquedas (error 403).
+ * Busca en YouTube Music sin la cuenta del usuario. Con la cuenta, YouTube cambia los resultados según
+ * lo que esa persona escucha y canciones que existen no salen. Es una petición aparte: no toca la
+ * sesión ni el reproductor ([locale] sí es el idioma y país de la app).
+ *
+ * Una sola página por búsqueda: la pantalla Buscar pide tres, y con una lista larga YouTube termina
+ * bloqueando las búsquedas.
  */
-internal suspend fun YouTube.searchForSpotify(
+internal suspend fun HttpClient.searchForSpotify(
+    locale: YouTubeLocale,
     query: String,
     videos: Boolean,
-): List<Track> =
-    search(query, if (videos) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG)
-        .getOrThrow()
-        .items
+): List<Track> {
+    val web = YouTubeClient.WEB_REMIX
+    val filter = if (videos) YouTube.SearchFilter.FILTER_VIDEO else YouTube.SearchFilter.FILTER_SONG
+    val body =
+        buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", web.clientName)
+                    put("clientVersion", web.clientVersion)
+                    put("gl", locale.gl)
+                    put("hl", locale.hl)
+                }
+            }
+            put("query", query)
+            put("params", filter.value)
+        }
+    val response =
+        post("https://music.youtube.com/youtubei/v1/search?prettyPrint=false") {
+            header("User-Agent", web.userAgent)
+            header("X-YouTube-Client-Name", "67")
+            header("X-YouTube-Client-Version", web.clientVersion)
+            header("Origin", "https://music.youtube.com")
+            header("Referer", "https://music.youtube.com/")
+            setBody(TextContent(body.toString(), ContentType.Application.Json))
+        }
+    when (response.status.value) {
+        200 -> {}
+        403, 429 -> throw SearchBlocked()
+        else -> error("YouTube respondió ${response.status.value}")
+    }
+    val contents =
+        YOUTUBE_JSON.decodeFromString(SearchResponse.serializer(), response.bodyAsText()).contents
+            ?: error("YouTube respondió sin resultados")
+    return contents.tabbedSearchResultsRenderer
+        ?.tabs
+        ?.firstOrNull()
+        ?.tabRenderer
+        ?.content
+        ?.sectionListRenderer
+        ?.contents
+        ?.lastOrNull { it.musicShelfRenderer != null }
+        ?.musicShelfRenderer
+        ?.contents
+        .orEmpty()
+        .mapNotNull { SearchPage.toYTItem(it.musicResponsiveListItemRenderer) }
         .filterIsInstance<SongItem>()
         .filterNot { it.isLive }
         .map { item ->
@@ -72,6 +141,7 @@ internal suspend fun YouTube.searchForSpotify(
                 resultType = null,
             )
         }
+}
 
 /**
  * Musica Pr: el buscador de coincidencias de la app (core) no conoce el "(con …)" que YouTube Music

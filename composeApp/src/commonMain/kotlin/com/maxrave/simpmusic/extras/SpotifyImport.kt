@@ -9,13 +9,13 @@ import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.kotlinytmusicscraper.YouTube
+import com.maxrave.kotlinytmusicscraper.models.YouTubeLocale
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.readClipboardLink
 import com.maxrave.simpmusic.getPlatform
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -302,18 +302,22 @@ object SpotifyImport {
         return matches
     }
 
+    internal suspend fun find(
+        song: SpotifySong,
+        locale: YouTubeLocale,
+    ): Track? = findSpotifySong(song) { query, videos -> client.searchForSpotify(locale, query, videos) }
+
     private suspend fun match(song: SpotifySong): Match {
-        val youTube = getKoin().get<YouTube>()
+        val locale = getKoin().get<YouTube>().locale
         repeat(2) { attempt ->
             try {
-                return Match(song, findSpotifySong(song, youTube::searchForSpotify), failed = false)
+                return Match(song, find(song, locale), failed = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logger.e(TAG, "Falló la búsqueda de ${song.title}: ${e.message?.take(120)}")
                 // YouTube frenó las búsquedas: insistir solo lo alarga.
-                val blocked = e is ClientRequestException && e.response.status.value in listOf(403, 429)
-                if (blocked) return Match(song, null, failed = true)
+                if (e is SearchBlocked) return Match(song, null, failed = true)
                 if (attempt == 0) delay(1_500)
             }
         }
