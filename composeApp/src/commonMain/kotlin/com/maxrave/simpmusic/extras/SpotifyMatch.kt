@@ -194,22 +194,102 @@ internal fun spotifyQueries(song: SpotifySong): List<String> {
     return (song.artists.take(2).map { "$title ${searchable(it)}" } + title).distinct()
 }
 
+/** Una canción encontrada; [sameRecording] es falso si es otra versión del mismo artista. */
+internal class SpotifyFound(
+    val track: Track,
+    val sameRecording: Boolean,
+)
+
+/** Palabras que cambian la canción. Si solo un lado las tiene, no sirve ni como otra versión. */
+private val ALTERED =
+    setOf(
+        "remix", "remixed", "mix", "instrumental", "karaoke", "pista", "pistas", "cover", "tributo", "tribute", "slowed", "sped",
+        "reverb", "nightcore", "bootleg", "8d", "demo", "tutorial", "bateria", "piano", "medley", "popurri", "reaccion", "reaction",
+    )
+
+/** Palabras que dicen dónde se grabó. YouTube Music las pone en discos en los que Spotify no las pone. */
+private val RECORDED = setOf("live", "acoustic", "acustico", "acustica", "unplugged")
+private val EXTRAS = Regex("""\s+-\s+.*$|\s*[(\[][^()\[\]]*[)\]]""")
+
+/** El título sin nada de lo que va entre paréntesis o después de un guion: "Layla - 40th…" es "Layla". */
+private fun baseWords(title: String): Set<String> = nameWords(plain(title.replace(EXTRAS, " ").trim().ifEmpty { title }))
+
+private fun similarity(
+    a: Set<String>,
+    b: Set<String>,
+): Float = if (a.isEmpty() || b.isEmpty()) 0f else 2f * a.intersect(b).size / (a.size + b.size)
+
+/** "Juan Luis Guerra" y "Juan Luis Guerra 4.40" son el mismo; "Queen" y "Dream Queen", no. */
+private fun sameArtist(
+    mine: Set<String>,
+    theirs: Set<String>,
+): Boolean = mine == theirs || (mine.intersect(theirs).size >= 2 && (mine.containsAll(theirs) || theirs.containsAll(mine)))
+
+/** Un resultado comparado con la canción de Spotify, para las reglas más abiertas. */
+private class Candidate(
+    song: SpotifySong,
+    val track: Track,
+    video: Boolean,
+) {
+    private val mine = nameWords(comparable(song.title, sameLength = true))
+    private val theirs = nameWords(comparable(track.title, sameLength = true))
+    private val seconds = track.durationSeconds ?: 0
+    private val names = track.artists.orEmpty().map { nameWords(plain(it.name)) }
+    private val wanted = song.artists.map { nameWords(plain(it)) }.filter { it.isNotEmpty() }
+
+    val gap = if (seconds > 0 && song.durationSeconds > 0) abs(seconds - song.durationSeconds) else Int.MAX_VALUE
+    private val sameKind = mine.intersect(ALTERED) == theirs.intersect(ALTERED)
+
+    /** El artista firma el resultado o, si es un video subido por otra persona, está en su título. */
+    private val byArtist =
+        wanted.any { artist -> names.any { sameArtist(artist, it) } } ||
+            (video && wanted.any { theirs.containsAll(it) })
+    private val sameTitle =
+        if (video) {
+            theirs.containsAll(mine - RECORDED)
+        } else {
+            similarity(mine - RECORDED, theirs - RECORDED) >= 0.8f
+        }
+    private val sameBase =
+        if (video) theirs.containsAll(baseWords(song.title)) else similarity(baseWords(song.title), baseWords(track.title)) >= 0.8f
+
+    /** Mismo artista, título y duración: es la misma grabación aunque un lado diga "En Vivo" y el otro no. */
+    val sameRecording = sameKind && byArtist && sameTitle && gap <= SAME_LENGTH
+
+    /** La misma canción por el mismo artista, en otra grabación. Ni un pedazo ni un concierto entero. */
+    val otherVersion = sameKind && byArtist && sameBase && gap != Int.MAX_VALUE && seconds in song.durationSeconds / 2..song.durationSeconds * 2
+    val sameStage = mine.intersect(RECORDED) == theirs.intersect(RECORDED)
+}
+
 /**
  * Busca una canción de Spotify en YouTube Music. Con [search] (texto, si se buscan videos) devuelve
- * los resultados, o lanza un error si no hubo conexión. Solo sigue preguntando si aún no aparece, y
- * nunca toma "el primero que salga": una canción equivocada en la lista es peor que una que falta.
+ * los resultados, o lanza un error si no hubo conexión. Solo sigue preguntando si aún no aparece.
+ *
+ * Primero la grabación exacta. Si ninguna pregunta la trae, la misma grabación con otro nombre; al
+ * final, otra versión del mismo artista. Nunca "el primero que salga": sería otra canción.
  */
 internal suspend fun findSpotifySong(
     song: SpotifySong,
     search: suspend (query: String, videos: Boolean) -> List<Track>,
-): Track? {
+): SpotifyFound? {
     val queries = spotifyQueries(song)
+    val seen = ArrayList<Candidate>()
     for (query in queries) {
         val songs = search(query, false)
-        pickSpotifyMatch(song, songs)?.let { return it }
-        pickSpotifyMatch(song, songs, CLOSE_LENGTH, wholeTitle = true)?.let { return it }
+        val exact = pickSpotifyMatch(song, songs) ?: pickSpotifyMatch(song, songs, CLOSE_LENGTH, wholeTitle = true)
+        if (exact != null) return SpotifyFound(exact, sameRecording = true)
+        songs.mapTo(seen) { Candidate(song, it, video = false) }
     }
-    return pickSpotifyMatch(song, search(queries.first(), true))
+    seen.filter { it.sameRecording }.minByOrNull { it.gap }?.let { return SpotifyFound(it.track, sameRecording = true) }
+
+    val videos = search(queries.first(), true)
+    pickSpotifyMatch(song, videos)?.let { return SpotifyFound(it, sameRecording = true) }
+    val uploads = videos.map { Candidate(song, it, video = true) }
+    uploads.filter { it.sameRecording }.minByOrNull { it.gap }?.let { return SpotifyFound(it.track, sameRecording = true) }
+
+    val closest = compareByDescending<Candidate> { it.sameStage }.thenBy { it.gap }
+    val other = seen.filter { it.otherVersion }.minWithOrNull(closest) ?: uploads.filter { it.otherVersion }.minWithOrNull(closest)
+    return other?.let { SpotifyFound(it.track, sameRecording = false) }
 }
 
 /** La lista con las canciones ya encontradas, en el formato que la app sabe guardar ([ImportData]). */

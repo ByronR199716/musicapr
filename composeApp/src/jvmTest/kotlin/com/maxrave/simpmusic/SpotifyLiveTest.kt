@@ -30,11 +30,11 @@ class SpotifyLiveTest {
     fun findsTheSongs() {
         if (System.getenv("SPOTIFY_LIVE") != "1") return
         runBlocking {
-            for (id in listOf("2raNgEA6yKwFa1UCfsSlyE", "37i9dQZF1DX10zKzsJ2jva")) {
+            for (id in listOf("2raNgEA6yKwFa1UCfsSlyE", "5eXznNHKyfm7PF6yKLkLzX", "37i9dQZF1DX10zKzsJ2jva")) {
                 val playlist = SpotifyImport.fetch(id)
                 var found = 0
                 for (song in playlist.songs) {
-                    val track = SpotifyImport.find(song, YouTubeLocale(gl = "EC", hl = "es"))
+                    val track = SpotifyImport.find(song, YouTubeLocale(gl = "EC", hl = "es"))?.track
                     if (track != null) found++
                     if (track == null || playlist.songs.size < 20) println("LIVE ${song.title} => ${track?.title} | ${track?.artists?.map { it.name }} | ${track?.durationSeconds} | ${track?.album?.name}")
                 }

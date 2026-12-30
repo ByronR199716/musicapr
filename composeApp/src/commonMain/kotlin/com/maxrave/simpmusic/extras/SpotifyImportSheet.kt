@@ -276,24 +276,13 @@ private fun Done(
     Icon(SimpIcons.CheckCircle, contentDescription = null, tint = Green, modifier = Modifier.size(64.dp))
     Title("¡Lista! Ya está en tu biblioteca")
     Body("${step.title}: encontramos ${step.found} de ${songs(step.total)}.")
+    if (step.otherVersion.isNotEmpty()) {
+        Body("En estas pusimos otra versión del mismo artista:")
+        SongNames(step.otherVersion)
+    }
     if (step.found < step.total) {
-        Body(
-            if (step.failed > 0) {
-                "Algunas no se pudieron buscar porque falló el internet. Faltaron:"
-            } else {
-                "Estas no las encontramos y no quisimos ponerte otra versión:"
-            },
-        )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 160.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            step.missing.forEach {
-                Text("• $it", style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        Body(if (step.failed > 0) "Algunas no se pudieron buscar porque falló el internet. Faltaron:" else "Estas no las encontramos:")
+        SongNames(step.missing)
     }
     val id = step.playlistId
     if (id != null) {
@@ -301,6 +290,18 @@ private fun Done(
         SecondButton("Traer otra", SpotifyImport::open)
     } else {
         MainButton("Entendido", SpotifyImport::hide)
+    }
+}
+
+@Composable
+private fun SongNames(names: List<String>) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = 130.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        names.forEach { Text("• $it", style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

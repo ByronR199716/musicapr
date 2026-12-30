@@ -82,7 +82,9 @@ object SpotifyImport {
             val playlistId: Long?,
             /** Las que no se encontraron, para que el cliente las busque a mano. */
             val missing: List<String>,
-            /** De ellas, las que no se pudieron buscar por la conexión. */
+            /** Las que quedaron en otra versión del mismo artista. */
+            val otherVersion: List<String>,
+            /** De las que faltan, las que no se pudieron buscar por la conexión. */
             val failed: Int,
         ) : Step
 
@@ -269,6 +271,7 @@ object SpotifyImport {
         val song: SpotifySong,
         val track: Track?,
         val failed: Boolean,
+        val otherVersion: Boolean = false,
     )
 
     /** Lo encontrado antes de un corte: "Intentar otra vez" sigue desde ahí. */
@@ -305,13 +308,14 @@ object SpotifyImport {
     internal suspend fun find(
         song: SpotifySong,
         locale: YouTubeLocale,
-    ): Track? = findSpotifySong(song) { query, videos -> client.searchForSpotify(locale, query, videos) }
+    ): SpotifyFound? = findSpotifySong(song) { query, videos -> client.searchForSpotify(locale, query, videos) }
 
     private suspend fun match(song: SpotifySong): Match {
         val locale = getKoin().get<YouTube>().locale
         repeat(2) { attempt ->
             try {
-                return Match(song, find(song, locale), failed = false)
+                val found = find(song, locale)
+                return Match(song, found?.track, failed = false, otherVersion = found?.sameRecording == false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -383,6 +387,8 @@ object SpotifyImport {
         }
     }
 
+    private fun Match.name(): String = (song.artists.take(1) + song.title).joinToString(" – ")
+
     private fun done(
         playlist: SpotifyPlaylist,
         matches: List<Match>,
@@ -392,7 +398,8 @@ object SpotifyImport {
         found = matches.count { it.track != null },
         total = matches.size,
         playlistId = playlistId,
-        missing = matches.filter { it.track == null }.map { (it.song.artists.take(1) + it.song.title).joinToString(" – ") },
+        missing = matches.filter { it.track == null }.map { it.name() },
+        otherVersion = matches.filter { it.otherVersion }.map { it.name() },
         failed = matches.count { it.failed },
     )
 
