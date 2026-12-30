@@ -241,6 +241,20 @@ class LibraryViewModel(
         }
     }
 
+    /**
+     * Musica Pr: las playlists de la cuenta, sin borrar de la pantalla las que ya se ven mientras llegan.
+     * Si no hay conexión se quedan las que había.
+     */
+    fun refreshYouTubePlaylist() {
+        viewModelScope.launch {
+            playlistRepository.getLibraryPlaylist().collect { data ->
+                if (!data.isNullOrEmpty() || _youTubePlaylist.value.data == null) {
+                    _youTubePlaylist.value = LocalResource.Success(data ?: emptyList())
+                }
+            }
+        }
+    }
+
     fun getYouTubeMixedForYou() {
         _youTubeMixForYou.value = LocalResource.Loading()
         viewModelScope.launch {

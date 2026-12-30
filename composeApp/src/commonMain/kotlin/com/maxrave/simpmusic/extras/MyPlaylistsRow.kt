@@ -20,30 +20,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
+import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
+import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
-private const val SHOWN = 10
+/**
+ * Musica Pr: todas las playlists del usuario en una sola lista: las que creó, las que trajo de Spotify
+ * (las más nuevas primero) y las de su cuenta de YouTube. Una local sincronizada con la cuenta sale una vez.
+ */
+internal fun myPlaylists(
+    local: List<LocalPlaylistEntity>,
+    youTube: List<PlaylistsResult>,
+): List<PlaylistType> {
+    val synced =
+        local
+            .filter { it.syncState != LocalPlaylistEntity.YouTubeSyncState.NotSynced }
+            .mapNotNullTo(HashSet()) { it.youtubePlaylistId?.removePrefix("VL") }
+    return local.sortedByDescending { it.inLibrary } +
+        youTube.distinctBy { it.browseId }.filterNot { it.browseId.removePrefix("VL") in synced }
+}
 
 /**
- * Musica Pr: las playlists del usuario (las que creó y las que trajo de Spotify) en la pantalla
- * principal de la Biblioteca, las más nuevas primero. Antes solo se veían en su pestaña.
- * [refresh]: al cambiar, se vuelven a leer.
+ * Musica Pr: [myPlaylists] en la pantalla principal de la Biblioteca. Antes solo se veían en sus pestañas.
+ * [refresh]: al cambiar, se vuelven a leer las del teléfono.
  */
 @Composable
 fun MyPlaylistsRow(
     refresh: Any?,
-    onOpen: (Long) -> Unit,
+    youTube: List<PlaylistsResult>,
+    onOpen: (PlaylistType) -> Unit,
     onSeeAll: () -> Unit,
 ) {
     val repository: LocalPlaylistRepository = koinInject()
-    var playlists by remember { mutableStateOf<List<LocalPlaylistEntity>>(emptyList()) }
+    var local by remember { mutableStateOf<List<LocalPlaylistEntity>>(emptyList()) }
     LaunchedEffect(refresh) {
-        playlists = repository.getAllLocalPlaylists().first().sortedByDescending { it.inLibrary }
+        local = repository.getAllLocalPlaylists().first()
     }
+    val playlists = remember(local, youTube) { myPlaylists(local, youTube) }
     if (playlists.isEmpty()) return
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -62,8 +79,8 @@ fun MyPlaylistsRow(
             }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 2.dp)) {
-            items(playlists.take(SHOWN), key = { it.id }) { playlist ->
-                HomeItemContentPlaylist(onClick = { onOpen(playlist.id) }, data = playlist, thumbSize = 130.dp)
+            items(playlists, key = { if (it is PlaylistsResult) it.browseId else "local_${(it as LocalPlaylistEntity).id}" }) { playlist ->
+                HomeItemContentPlaylist(onClick = { onOpen(playlist) }, data = playlist, thumbSize = 130.dp)
             }
         }
     }

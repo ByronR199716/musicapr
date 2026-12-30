@@ -55,8 +55,11 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.utils.Telemetry
+import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.taste.TasteProfile
+import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -71,6 +74,7 @@ import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.extras.MyPlaylistsRow
 import com.maxrave.simpmusic.extras.SpotifyImport
 import com.maxrave.simpmusic.extras.SpotifyImportCard
+import com.maxrave.simpmusic.extras.myPlaylists
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.Chip
@@ -94,6 +98,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LibraryViewModel
@@ -116,7 +121,6 @@ import simpmusic.composeapp.generated.resources.favorite_playlists
 import simpmusic.composeapp.generated.resources.favorite_podcasts
 import simpmusic.composeapp.generated.resources.library
 import simpmusic.composeapp.generated.resources.mix_for_you
-import simpmusic.composeapp.generated.resources.no_YouTube_playlists
 import simpmusic.composeapp.generated.resources.no_charts_found
 import simpmusic.composeapp.generated.resources.no_favorite_playlists
 import simpmusic.composeapp.generated.resources.no_favorite_podcasts
@@ -125,7 +129,6 @@ import simpmusic.composeapp.generated.resources.no_playlists_downloaded
 import simpmusic.composeapp.generated.resources.simpmusic_charts
 import simpmusic.composeapp.generated.resources.wrapped
 import simpmusic.composeapp.generated.resources.your_library
-import simpmusic.composeapp.generated.resources.your_playlists
 import simpmusic.composeapp.generated.resources.your_youtube_playlists
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -188,6 +191,12 @@ fun LibraryScreen(
         viewModel.getRecentlyAdded()
     }
 
+    // Musica Pr: las playlists de la cuenta de YouTube van junto con las del teléfono.
+    LaunchedEffect(loggedIn) {
+        if (loggedIn) viewModel.refreshYouTubePlaylist()
+    }
+    val accountPlaylists = if (loggedIn) youTubePlaylist.data.orEmpty() else emptyList()
+
     val chipRowState = rememberScrollState()
     val currentFilter by viewModel.currentScreen.collectAsStateWithLifecycle()
     // A chip asked for by a deep link (simpmusic://library?tab=…), applied once and cleared.
@@ -202,10 +211,9 @@ fun LibraryScreen(
     LaunchedEffect(currentFilter) {
         Telemetry.event("library_tab", "tab" to currentFilter.toStringValue())
         when (currentFilter) {
+            // Musica Pr: ya no tiene pestaña propia; están en "Mis playlists".
             LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
-                if (youTubePlaylist.data.isNullOrEmpty()) {
-                    viewModel.getYouTubePlaylist()
-                }
+                viewModel.setCurrentScreen(LibraryChipType.LOCAL_PLAYLIST)
             }
 
             // Mix for you has its own nav tab now. The filter is persisted, so a build upgraded
@@ -299,7 +307,15 @@ fun LibraryScreen(
                         item(key = "my_playlists") {
                             MyPlaylistsRow(
                                 refresh = libraryVersion to yourLocalPlaylist,
-                                onOpen = { navController.navigate(LocalPlaylistDestination(it)) },
+                                youTube = accountPlaylists,
+                                onOpen = {
+                                    when (it) {
+                                        is LocalPlaylistEntity -> navController.navigate(LocalPlaylistDestination(it.id))
+                                        is PlaylistsResult ->
+                                            navController.navigate(PlaylistDestination(it.browseId, isYourYouTubePlaylist = true))
+                                        else -> Unit
+                                    }
+                                },
                                 onSeeAll = { viewModel.setCurrentScreen(LibraryChipType.LOCAL_PLAYLIST) },
                             )
                         }
@@ -371,27 +387,21 @@ fun LibraryScreen(
                 }
             }
 
-            LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    youTubePlaylist,
-                    emptyText = Res.string.no_YouTube_playlists,
-                    onScrolling = onScrolling,
-                ) {
-                    viewModel.getYouTubePlaylist()
-                }
-            }
+            LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> Unit
 
             // Nothing to draw: MixForYouScreen owns this content now, and the effect above bounces
             // the filter back to YOUR_LIBRARY the moment it lands here.
             LibraryChipType.YOUTUBE_MIX_FOR_YOU -> Unit
 
             LibraryChipType.LOCAL_PLAYLIST -> {
+                val all: LocalResource<List<PlaylistType>> =
+                    remember(yourLocalPlaylist, accountPlaylists) {
+                        yourLocalPlaylist.data?.let { LocalResource.Success(myPlaylists(it, accountPlaylists)) } ?: LocalResource.Loading()
+                    }
                 GridLibraryPlaylist(
                     navController,
                     innerPadding.copy(top = topAppBarHeight),
-                    yourLocalPlaylist,
+                    all,
                     onScrolling = onScrolling,
                     emptyText = Res.string.no_playlists_added,
                     createNewPlaylist = {
@@ -399,6 +409,7 @@ fun LibraryScreen(
                     },
                 ) {
                     viewModel.getLocalPlaylist()
+                    if (loggedIn) viewModel.refreshYouTubePlaylist()
                 }
             }
 
@@ -557,7 +568,8 @@ fun LibraryScreen(
                 if (type == LibraryChipType.YOUTUBE_MIX_FOR_YOU) {
                     return@forEach
                 }
-                if (type == LibraryChipType.YOUTUBE_MUSIC_PLAYLIST && !loggedIn) {
+                // Musica Pr: sus playlists están en "Mis playlists".
+                if (type == LibraryChipType.YOUTUBE_MUSIC_PLAYLIST) {
                     return@forEach
                 }
                 // Nothing to recap without the plays — gated exactly as the YouTube chip above
@@ -573,7 +585,7 @@ fun LibraryScreen(
                             LibraryChipType.YOUR_LIBRARY -> stringResource(Res.string.your_library)
                             LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> stringResource(Res.string.your_youtube_playlists)
                             LibraryChipType.YOUTUBE_MIX_FOR_YOU -> stringResource(Res.string.mix_for_you)
-                            LibraryChipType.LOCAL_PLAYLIST -> stringResource(Res.string.your_playlists)
+                            LibraryChipType.LOCAL_PLAYLIST -> "Mis playlists"
                             LibraryChipType.FAVORITE_PLAYLIST -> stringResource(Res.string.favorite_playlists)
                             LibraryChipType.DOWNLOADED_PLAYLIST -> stringResource(Res.string.downloaded_playlists)
                             LibraryChipType.FAVORITE_PODCAST -> stringResource(Res.string.favorite_podcasts)
